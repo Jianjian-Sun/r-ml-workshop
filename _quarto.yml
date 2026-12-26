@@ -1,0 +1,41 @@
+project:
+  type: website
+  output-dir: _site
+  execute-dir: project
+  resources:
+    - assets/cover-art.svg
+    - assets/cover.png
+  render:
+    - index.qmd
+    - chapters/*.qmd
+
+website:
+  title: "R 机器学习工作坊"
+  description: "机器学习基础：从概念到 R 实操。一章一练，本地运行，边学边做。"
+  site-url: https://jianjian-sun.github.io/r-ml-workshop/
+  navbar:
+    background: light
+    left:
+      - text: "首页"
+        href: index.qmd
+      - text: "第 1 章 机器学习是什么"
+        href: chapters/01-what-is-ml.qmd
+    right:
+      - text: "GitHub"
+        href: https://github.com/Jianjian-Sun/r-ml-workshop
+  page-footer:
+    left: "R 机器学习工作坊 · 本地运行，边学边做"
+    right: "Quarto + learnr"
+
+format:
+  html:
+    theme: cosmo
+    css: assets/styles.css
+    toc: true
+    toc-title: "本页目录"
+    toc-depth: 2
+    code-copy: true
+    code-overflow: wrap
+    html-math-method: plain
+    link-external-newwindow: true
+    lang: zh-CN

@@ -1,0 +1,140 @@
+---
+title: "第 1 章练习：机器学习是什么"
+output: learnr::tutorial
+runtime: shiny_prerendered
+---
+
+```{r setup, include=FALSE}
+library(learnr)
+knitr::opts_chunk$set(echo = FALSE)
+students_path <- normalizePath(file.path("..", "data", "students.csv"))
+```
+
+## 开始之前
+
+这份练习对应第 1 章「机器学习是什么」。每道题都可以直接在代码框里运行 R 代码：先自己试，再看提示和参考答案。
+
+## 练习 1：读数据
+
+用 `read.csv()` 读取 `students_path` 指向的数据，保存到 `students`，再用 `head()` 或 `nrow()` 看看它长什么样。
+
+```{r read-data, exercise=TRUE, exercise.lines=6}
+# 读数据并查看前几行
+```
+
+```{r read-data-hint}
+students <- read.csv(students_path)
+head(students)
+```
+
+```{r read-data-solution}
+students <- read.csv(students_path)
+head(students)
+nrow(students)
+```
+
+```{r read-data-quiz}
+question("这份数据一共有多少行（多少名学生）？",
+  answer("15", correct = FALSE),
+  answer("30", correct = TRUE),
+  answer("6", correct = FALSE),
+  answer("150", correct = FALSE),
+  allow_retry = TRUE,
+  random_answer_order = TRUE
+)
+```
+
+## 练习 2：找特征和标签
+
+假设我们要用学习时长、出勤率和平时成绩来预测期末成绩 `final_score`。
+
+```{r feature-label}
+question("下面哪种说法是正确的？",
+  answer("特征：study_hours、attendance_rate、prior_score；标签：final_score", correct = TRUE),
+  answer("特征：final_score；标签：study_hours、attendance_rate、prior_score", correct = FALSE),
+  answer("student_id 也是特征，因为它能区分学生", correct = FALSE),
+  answer("特征和标签都包括 student_id", correct = FALSE),
+  allow_retry = TRUE,
+  random_answer_order = TRUE
+)
+```
+
+## 练习 3：判断任务类型
+
+```{r task-type}
+quiz(
+  question("预测 final_score（期末成绩）属于哪类任务？",
+    answer("回归", correct = TRUE),
+    answer("二分类", correct = FALSE),
+    answer("聚类", correct = FALSE),
+    allow_retry = TRUE,
+    random_answer_order = TRUE
+  ),
+  question("预测 passed（yes / no）属于哪类任务？",
+    answer("回归", correct = FALSE),
+    answer("二分类", correct = TRUE),
+    answer("无监督学习", correct = FALSE),
+    allow_retry = TRUE,
+    random_answer_order = TRUE
+  )
+)
+```
+
+## 练习 4：画出学习时长与期末成绩
+
+用 `plot()` 画出 `students$study_hours` 与 `students$final_score` 的散点图，并把横轴标为「每周学习时长（小时）」，纵轴标为「期末成绩」。
+
+```{r plot-data, exercise=TRUE, exercise.lines=8}
+# 先读数据，再画散点图
+```
+
+```{r plot-data-hint}
+students <- read.csv(students_path)
+plot(students$study_hours, students$final_score,
+     xlab = "每周学习时长（小时）",
+     ylab = "期末成绩")
+```
+
+```{r plot-data-solution}
+students <- read.csv(students_path)
+plot(students$study_hours, students$final_score,
+     xlab = "每周学习时长（小时）",
+     ylab = "期末成绩",
+     pch = 19,
+     col = "#0f9b8e")
+```
+
+```{r plot-data-quiz}
+question("从散点图看，学习时长和期末成绩之间是什么关系？",
+  answer("总体上是正相关：学习时间越长，成绩往往越高", correct = TRUE),
+  answer("完全负相关：学习时间越长，成绩一定越低", correct = FALSE),
+  answer("没有任何关系", correct = FALSE),
+  allow_retry = TRUE,
+  random_answer_order = TRUE
+)
+```
+
+## 练习 5：概念自测
+
+```{r concepts}
+quiz(
+  question("把顾客按消费习惯自动分成几群，事先不知道每群叫什么。这是？",
+    answer("监督学习", correct = FALSE),
+    answer("无监督学习", correct = TRUE),
+    answer("回归", correct = FALSE),
+    allow_retry = TRUE,
+    random_answer_order = TRUE
+  ),
+  question("模型在训练集上表现很好，在没见过的测试集上表现很差。这最可能是？",
+    answer("过拟合", correct = TRUE),
+    answer("泛化很好", correct = FALSE),
+    answer("数据泄漏", correct = FALSE),
+    allow_retry = TRUE,
+    random_answer_order = TRUE
+  )
+)
+```
+
+## 完成啦
+
+如果上面的练习都能独立完成，说明你已经掌握了第 1 章的核心概念。下一章会讲怎样把数据切成训练集和测试集，以及为什么这一步不能省。

@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 470" role="img" aria-label="散点、拟合曲线与分类边界">
+  <defs>
+    <linearGradient id="warm" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff7ee"/>
+      <stop offset="1" stop-color="#fdf1e4"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 网格 -->
+  <g stroke="#e8e3d9" stroke-width="1">
+    <line x1="60" y1="55" x2="600" y2="55"/>
+    <line x1="60" y1="110" x2="600" y2="110"/>
+    <line x1="60" y1="165" x2="600" y2="165"/>
+    <line x1="60" y1="220" x2="600" y2="220"/>
+    <line x1="60" y1="275" x2="600" y2="275"/>
+    <line x1="60" y1="330" x2="600" y2="330"/>
+    <line x1="60" y1="385" x2="600" y2="385"/>
+    <line x1="120" y1="30" x2="120" y2="425"/>
+    <line x1="180" y1="30" x2="180" y2="425"/>
+    <line x1="240" y1="30" x2="240" y2="425"/>
+    <line x1="300" y1="30" x2="300" y2="425"/>
+    <line x1="360" y1="30" x2="360" y2="425"/>
+    <line x1="420" y1="30" x2="420" y2="425"/>
+    <line x1="480" y1="30" x2="480" y2="425"/>
+    <line x1="540" y1="30" x2="540" y2="425"/>
+    <line x1="600" y1="30" x2="600" y2="425"/>
+  </g>
+
+  <!-- 右上与左下装饰圆 -->
+  <circle cx="620" cy="0" r="105" fill="#fde3cc" opacity="0.7"/>
+  <circle cx="0" cy="470" r="120" fill="#d9f0ea" opacity="0.75"/>
+
+  <!-- 拟合曲线的置信带与主曲线 -->
+  <path d="M 75 372 C 190 356, 300 322, 390 252 C 455 202, 525 150, 585 132"
+        fill="none" stroke="#0f9b8e" stroke-width="30" stroke-linecap="round" opacity="0.14"/>
+  <path d="M 75 372 C 190 356, 300 322, 390 252 C 455 202, 525 150, 585 132"
+        fill="none" stroke="#0f9b8e" stroke-width="6" stroke-linecap="round"/>
+
+  <!-- 分类边界（虚线） -->
+  <path d="M 72 418 C 245 382, 385 300, 582 150"
+        fill="none" stroke="#f2994a" stroke-width="2.6" stroke-dasharray="10 9" stroke-linecap="round"/>
+
+  <!-- 橙色散点 -->
+  <g fill="#f2994a">
+    <circle cx="112" cy="345" r="7.5"/>
+    <circle cx="152" cy="318" r="7.5"/>
+    <circle cx="168" cy="268" r="7.5"/>
+    <circle cx="208" cy="286" r="7.5"/>
+    <circle cx="238" cy="238" r="7.5"/>
+    <circle cx="286" cy="252" r="7.5"/>
+    <circle cx="318" cy="208" r="7.5"/>
+    <circle cx="358" cy="196" r="7.5"/>
+    <circle cx="398" cy="168" r="7.5"/>
+    <circle cx="438" cy="150" r="7.5"/>
+    <circle cx="478" cy="142" r="7.5"/>
+    <circle cx="520" cy="112" r="7.5"/>
+  </g>
+
+  <!-- 青绿色三角（另一类） -->
+  <g fill="#0f9b8e">
+    <path d="M 318 400 l 10 -17 l 10 17 z"/>
+    <path d="M 372 378 l 10 -17 l 10 17 z"/>
+    <path d="M 418 350 l 10 -17 l 10 17 z"/>
+    <path d="M 466 362 l 10 -17 l 10 17 z"/>
+    <path d="M 498 318 l 10 -17 l 10 17 z"/>
+    <path d="M 536 332 l 10 -17 l 10 17 z"/>
+    <path d="M 548 274 l 10 -17 l 10 17 z"/>
+    <path d="M 578 248 l 10 -17 l 10 17 z"/>
+  </g>
+
+  <!-- 坐标轴 -->
+  <g stroke="#5b6b85" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <line x1="58" y1="424" x2="604" y2="424"/>
+    <line x1="58" y1="424" x2="58" y2="28"/>
+    <path d="M 594 417 L 605 424 L 594 431"/>
+    <path d="M 51 38 L 58 27 L 65 38"/>
+  </g>
+</svg>
