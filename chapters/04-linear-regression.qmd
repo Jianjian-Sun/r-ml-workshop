@@ -1,0 +1,83 @@
+---
+title: "04 线性回归"
+description: "用最小二乘估计系数，预测期末成绩，并检查留出样本的残差。"
+---
+
+## 4.1 先用一条直线做预测
+
+这一章读入 `data/students.csv`，把 `final_score` 当作标签。和第 2 章一样，先固定随机种子并留出测试集。最简单的模型只用 `study_hours`，预测值等于截距加上斜率乘以学习时长。`lm()` 用**最小二乘**拟合这条线，也就是找一组系数，使训练样本的残差平方和最小。
+
+```{r}
+students <- read.csv("data/students.csv")
+set.seed(2026)
+test_rows <- sample.int(nrow(students), round(0.25 * nrow(students)))
+train <- students[-test_rows, ]
+test <- students[test_rows, ]
+
+simple <- lm(final_score ~ study_hours, data = train)
+coef(simple)
+sum(residuals(simple)^2)
+```
+
+截距是模型在学习时长为零时给出的预测。斜率的单位是「分 / 小时」，表示模型沿直线从一个时长移到多一小时的位置时，预测会变多少分。先查 `range(train$study_hours)`，就能判断零小时是否落在训练数据覆盖的范围内。
+
+## 4.2 加上出勤与平时成绩
+
+把 `attendance_rate` 和 `prior_score` 一起放进公式后，`study_hours` 的系数表示**固定模型中其他输入**时，多一小时对应的预测差。出勤率用 0–1 表示，所以增加 10 个百分点对应系数乘以 0.10。学生的三项输入可能高度相关，样本只有 30 条，单个系数的大小或方向不宜用来判定某项学习行为的因果效果。
+
+```{r}
+multiple <- lm(final_score ~ study_hours + attendance_rate + prior_score, data = train)
+round(coef(multiple), 3)
+
+new_student <- data.frame(study_hours = 4, attendance_rate = 0.8, prior_score = 65)
+predict(multiple, newdata = new_student, interval = "prediction")
+```
+
+`fit` 是预测分数，`lwr`、`upr` 是基于线性模型假设给出的单个新学生预测区间。预测对象是新个体时，区间要考虑模型对平均响应的估计误差和学生个人的随机波动。遇到远离训练范围的输入，即使 `predict()` 能算出值，也要慎重使用。
+
+## 4.3 在同一批新样本上比较模型
+
+将训练集的均值基线、单特征模型、多特征模型放到同一个测试集上，按第 3 章的公式计算 MAE 和 RMSE。
+
+```{r}
+predictions <- data.frame(
+  mean_baseline = rep(mean(train$final_score), nrow(test)),
+  simple = predict(simple, newdata = test),
+  multiple = predict(multiple, newdata = test)
+)
+
+errors <- test$final_score - predictions
+scores <- rbind(
+  MAE = colMeans(abs(errors)),
+  RMSE = sqrt(colMeans(errors^2))
+)
+round(scores, 2)
+```
+
+误差都以成绩分数为单位。测试集只留了 8 名学生，少数样本就能改变排名。真正要选模型时，应当先在训练集内部验证，再用留出的测试集做一次评估。
+
+## 4.4 残差告诉我们模型在哪里出错
+
+下面按绝对误差排列测试集。误差是实际分数减预测分数，正数表示低估，负数表示高估。
+
+```{r}
+diagnostics <- data.frame(
+  student_id = test$student_id,
+  predicted = round(predictions$multiple, 1),
+  observed = test$final_score,
+  error = round(errors$multiple, 1)
+)
+head(diagnostics[order(abs(errors$multiple), decreasing = TRUE), ], 4)
+```
+
+如果低分学生常被高估、高分学生常被低估，可以回到训练集检查线性关系、分数范围与特征覆盖情况。对照大误差样本也能发现录入问题。检查完测试样本后再改模型，应找另一批留出数据用于最终评估。
+
+## 4.5 本章练习
+
+在项目根目录运行 `Rscript run.R 04`，完成系数解释、样本预测与留出误差计算。
+
+<a class="btn btn-primary" href="http://localhost:3838" target="_blank" rel="noopener">进入第 4 章练习</a>
+
+试着先回答：如果把 `attendance_rate` 从 0–1 改成 0–100，系数会怎样变？用的是同一条预测规则时，预测分数会变化吗？
+
+下一章把目标改为类别，学习[逻辑回归怎样给出概率](05-logistic-regression.qmd)。

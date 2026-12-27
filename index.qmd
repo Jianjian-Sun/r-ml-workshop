@@ -6,25 +6,33 @@ toc: false
 
 <div class="hero"><div class="hero-copy"><p class="hero-eyebrow"><span class="hero-bar"></span>LOCAL ML LAB · R · QUARTO · LEARNR</p><h1 class="hero-title">机器学习基础</h1><p class="hero-subtitle">从概念到 R 实操</p><p class="hero-tagline">一章一练，边学边做。本地运行，持续完善。</p><div class="hero-actions"><a class="btn btn-primary" href="chapters/01-what-is-ml.html">开始学习</a><a class="btn btn-outline-primary" href="http://localhost:3838" target="_blank" rel="noopener">进入练习</a></div><p class="hero-note">练习由本机 R 运行：先在终端执行 <code>Rscript run.R 01</code>，再点「进入练习」。</p></div><div class="hero-art"><img src="assets/cover-art.svg" alt="散点、拟合曲线与分类边界组成的数据图"></div></div>
 
-<div class="stage-bar"><span class="active">01 基础</span><span>02 模型</span><span>03 工作流</span><span>04 完整项目</span></div>
-
 <div class="home-section" id="start">
   <h2>从这里开始</h2>
-  <p class="section-lead">第一版先打通一条完整链路：打开首页 → 读完一章 → 在本机 R 里完成对应练习。下面两张卡片就是第 1 章的入口。</p>
-  <div class="chapter-cards"><div class="chapter-card"><span class="card-kicker">第 1 章 · 已开放</span><h3>01 机器学习是什么</h3><p>用一份学生成绩数据认识特征、标签、监督学习、无监督学习，以及训练、预测和泛化。</p><a href="chapters/01-what-is-ml.html">阅读第 1 章 →</a></div><div class="chapter-card"><span class="card-kicker">第 1 章练习 · 已开放</span><h3>识别特征、标签与任务类型</h3><p>在 learnr 里运行 R 代码、提交答案、查看提示和参考答案，全部在本机完成。</p><a href="#run">查看怎么启动练习 →</a></div></div>
+  <div class="chapter-cards"><div class="chapter-card"><h3>01 机器学习是什么</h3><p>用一份学生成绩数据认识特征、标签、监督学习、无监督学习，以及训练、预测和泛化。</p><a href="chapters/01-what-is-ml.html">阅读第 1 章 →</a></div><div class="chapter-card"><h3>10 完整建模项目</h3><p>用纽约空气质量数据完成一次按时间切分、验证、模型比较和测试报告。</p><a href="chapters/10-modeling-project.html">阅读第 10 章 →</a></div></div>
 </div>
 
 <div class="home-section" id="roadmap">
   <h2>学习路线</h2>
-  <p class="section-lead">课程按「基础概念 → 核心模型 → 建模工作流 → 完整项目」组织，每章解决一个明确问题，并配一套可以动手的练习。第 1 章已开放，其余章节会随着学习进度逐步补上。</p>
-  <div class="roadmap"><div class="roadmap-item open"><span class="roadmap-num">01</span><div><strong><a href="chapters/01-what-is-ml.html">机器学习是什么</a></strong><span>基础 · 已开放</span></div></div><div class="roadmap-item"><span class="roadmap-num">02</span><div><strong>数据与数据切分</strong><span>基础 · 筹备中</span></div></div><div class="roadmap-item"><span class="roadmap-num">03</span><div><strong>模型评估基础</strong><span>基础 · 筹备中</span></div></div><div class="roadmap-item"><span class="roadmap-num">04</span><div><strong>线性回归</strong><span>模型 · 筹备中</span></div></div><div class="roadmap-item"><span class="roadmap-num">05</span><div><strong>逻辑回归与分类</strong><span>模型 · 筹备中</span></div></div><div class="roadmap-item"><span class="roadmap-num">06</span><div><strong>过拟合与正则化</strong><span>模型 · 筹备中</span></div></div><div class="roadmap-item"><span class="roadmap-num">07</span><div><strong>树模型</strong><span>模型 · 筹备中</span></div></div><div class="roadmap-item"><span class="roadmap-num">08</span><div><strong>重采样与调参</strong><span>工作流 · 筹备中</span></div></div><div class="roadmap-item"><span class="roadmap-num">09</span><div><strong>特征工程与预处理</strong><span>工作流 · 筹备中</span></div></div><div class="roadmap-item"><span class="roadmap-num">10</span><div><strong>完整建模项目</strong><span>工作流 · 筹备中</span></div></div><div class="roadmap-item"><span class="roadmap-num">11</span><div><strong>无监督学习</strong><span>选学 · 筹备中</span></div></div><div class="roadmap-item"><span class="roadmap-num">12</span><div><strong>模型解释</strong><span>选学 · 筹备中</span></div></div></div>
+  <p class="section-lead">先学习数据切分与评估，再比较几类常用模型，最后从原始数据做一次完整建模。每章末尾都有对应的本地练习入口。</p>
+  <div class="roadmap"><div class="roadmap-item open"><span class="roadmap-num">01</span><div><strong><a href="chapters/01-what-is-ml.html">机器学习是什么</a></strong><span>基础</span></div></div>
+  <div class="roadmap-item open"><span class="roadmap-num">02</span><div><strong><a href="chapters/02-data-splitting.html">数据与数据切分</a></strong><span>基础</span></div></div>
+  <div class="roadmap-item open"><span class="roadmap-num">03</span><div><strong><a href="chapters/03-evaluation.html">模型评估基础</a></strong><span>基础</span></div></div>
+  <div class="roadmap-item open"><span class="roadmap-num">04</span><div><strong><a href="chapters/04-linear-regression.html">线性回归</a></strong><span>模型</span></div></div>
+  <div class="roadmap-item open"><span class="roadmap-num">05</span><div><strong><a href="chapters/05-logistic-regression.html">逻辑回归与分类</a></strong><span>模型</span></div></div>
+  <div class="roadmap-item open"><span class="roadmap-num">06</span><div><strong><a href="chapters/06-regularization.html">过拟合与正则化</a></strong><span>模型</span></div></div>
+  <div class="roadmap-item open"><span class="roadmap-num">07</span><div><strong><a href="chapters/07-tree-models.html">树模型</a></strong><span>模型</span></div></div>
+  <div class="roadmap-item open"><span class="roadmap-num">08</span><div><strong><a href="chapters/08-resampling-tuning.html">重采样与调参</a></strong><span>工作流</span></div></div>
+  <div class="roadmap-item open"><span class="roadmap-num">09</span><div><strong><a href="chapters/09-preprocessing.html">特征工程与预处理</a></strong><span>工作流</span></div></div>
+  <div class="roadmap-item open"><span class="roadmap-num">10</span><div><strong><a href="chapters/10-modeling-project.html">完整建模项目</a></strong><span>工作流</span></div></div>
+  <div class="roadmap-item open"><span class="roadmap-num">11</span><div><strong><a href="chapters/11-unsupervised-learning.html">无监督学习</a></strong><span>选学</span></div></div>
+  <div class="roadmap-item open"><span class="roadmap-num">12</span><div><strong><a href="chapters/12-model-interpretation.html">模型解释</a></strong><span>选学</span></div></div></div>
 </div>
 
 <div class="home-section" id="run">
   <h2>本地怎么运行</h2>
   <p class="section-lead">所有内容都在本机执行：Quarto 把章节编译成静态网站，learnr 启动本地 R 会话运行练习。第一次使用前，先确认环境。</p>
   <div class="run-box"><p><strong>1. 检查环境</strong>：确认 R、Quarto 和 learnr 都已就绪。</p><pre><code>Rscript run.R check</code></pre><p><strong>2. 预览教材网站</strong>：在终端 A 运行，浏览器会打开 <code>http://localhost:4321</code>。</p><pre><code>Rscript run.R site</code></pre><p><strong>3. 启动第 1 章练习</strong>：在终端 B 运行，浏览器会打开 <code>http://localhost:3838</code>。</p><pre><code>Rscript run.R 01</code></pre></div>
-  <div class="note">GitHub Pages 只能托管 Quarto 生成的静态章节，不能运行需要 R/Shiny 的 learnr 练习。练习始终在本机通过 <code>Rscript run.R 01</code> 启动；静态章节以后可以发布到 GitHub Pages。</div>
+  <div class="note">切换练习时，先在终端按 <code>Ctrl+C</code> 停止当前练习，再把命令中的 <code>01</code> 换成目标章节编号。</div>
 </div>
 
 <div class="home-section" id="about">

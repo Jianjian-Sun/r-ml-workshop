@@ -24,7 +24,6 @@ students_path <- normalizePath(file.path("..", "data", "students.csv"))
 
 ```{r read-data-hint}
 students <- read.csv(students_path)
-head(students)
 ```
 
 ```{r read-data-solution}
@@ -90,9 +89,7 @@ quiz(
 
 ```{r plot-data-hint}
 students <- read.csv(students_path)
-plot(students$study_hours, students$final_score,
-     xlab = "每周学习时长（小时）",
-     ylab = "期末成绩")
+# 用 plot(x, y) 试画，再用 xlab 和 ylab 设置轴标题。
 ```
 
 ```{r plot-data-solution}
@@ -131,6 +128,12 @@ quiz(
     answer("数据泄漏", correct = FALSE),
     allow_retry = TRUE,
     random_answer_order = TRUE
+  ),
+  question("如果要在期末考试前预测最终成绩，哪一列到预测时还拿不到？",
+    answer("passed（期末后是否通过）", correct = TRUE),
+    answer("prior_score（平时成绩）"),
+    answer("study_hours（已记录的学习时长）"),
+    allow_retry = TRUE
   )
 )
 ```

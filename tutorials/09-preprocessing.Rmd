@@ -1,0 +1,69 @@
+---
+title: "第 9 章练习：特征工程与预处理"
+output: learnr::tutorial
+runtime: shiny_prerendered
+---
+
+```{r setup, include=FALSE}
+library(learnr)
+train <- subset(datasets::airquality, Month < 9)
+assessment <- subset(datasets::airquality, Month == 9)
+```
+
+## 练习 1：插补太阳辐射
+
+用 `train$Solar.R` 的非缺失观测求中位数，填补 `assessment$Solar.R`。返回评估集被填补的行数以及填补后的缺失行数。
+
+```{r impute, exercise=TRUE, exercise.lines=6}
+solar <- assessment$Solar.R
+# 找出缺失位置，使用训练集统计量填补。
+```
+
+```{r impute-hint}
+# is.na(solar) 找缺失位置，median(..., na.rm = TRUE) 忽略缺失。
+```
+
+```{r impute-solution}
+solar <- assessment$Solar.R
+missing <- is.na(solar)
+solar[missing] <- median(train$Solar.R, na.rm = TRUE)
+c(imputed = sum(missing), remaining = sum(is.na(solar)))
+```
+
+## 练习 2：把同一套温度尺度应用两遍
+
+分别算出 `train` 和 `assessment` 标准化后的平均温度。两份数据都要用训练温度的均值和标准差。
+
+```{r scaling, exercise=TRUE, exercise.lines=5}
+# 先估计训练集的中心和尺度，再处理两份数据。
+```
+
+```{r scaling-hint}
+# 对两份 Temp 使用同一式子：(Temp - center) / spread。
+```
+
+```{r scaling-solution}
+center <- mean(train$Temp)
+spread <- sd(train$Temp)
+c(train_mean = mean((train$Temp - center) / spread),
+  assessment_mean = mean((assessment$Temp - center) / spread))
+```
+
+## 自测
+
+```{r prep-quiz}
+quiz(
+  question("交叉验证的第 2 折，应该用哪批数据估计插补中位数？",
+    answer("第 2 折对应的训练部分", correct = TRUE),
+    answer("第 2 折验证部分"),
+    answer("所有数据，包括最终测试资料"),
+    allow_retry = TRUE
+  ),
+  question("model.matrix(~ wind_band, ...) 中 low 为参考水平，wind_bandhigh 为 1 表示什么？",
+    answer("这行的 wind_band 是 high", correct = TRUE),
+    answer("这行的风速测量缺失"),
+    answer("整个训练集里 high 只出现一次"),
+    allow_retry = TRUE
+  )
+)
+```

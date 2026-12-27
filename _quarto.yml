@@ -18,8 +18,26 @@ website:
     left:
       - text: "首页"
         href: index.qmd
-      - text: "第 1 章 机器学习是什么"
-        href: chapters/01-what-is-ml.qmd
+      - text: "基础"
+        menu:
+          - chapters/01-what-is-ml.qmd
+          - chapters/02-data-splitting.qmd
+          - chapters/03-evaluation.qmd
+      - text: "模型"
+        menu:
+          - chapters/04-linear-regression.qmd
+          - chapters/05-logistic-regression.qmd
+          - chapters/06-regularization.qmd
+          - chapters/07-tree-models.qmd
+      - text: "工作流"
+        menu:
+          - chapters/08-resampling-tuning.qmd
+          - chapters/09-preprocessing.qmd
+          - chapters/10-modeling-project.qmd
+      - text: "选学"
+        menu:
+          - chapters/11-unsupervised-learning.qmd
+          - chapters/12-model-interpretation.qmd
     right:
       - text: "GitHub"
         href: https://github.com/Jianjian-Sun/r-ml-workshop

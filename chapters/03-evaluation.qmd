@@ -1,0 +1,157 @@
+---
+title: "03 模型评估基础"
+description: "MSE、RMSE、MAE、R²、准确率、精确率、召回率、混淆矩阵与 AUC。"
+---
+
+## 本章目标
+
+学完这一章，你应该能回答三个问题：
+
+- 回归任务和分类任务分别该看哪些指标？
+- 为什么类别不平衡时不能只看准确率？
+- 精确率和召回率在取舍什么？ROC/AUC 又在衡量什么？
+
+## 3.1 评估先看任务类型
+
+预测连续数值（例如期末成绩）是回归，比较的是预测值和真实值差多少；预测类别（例如是否通过）是分类，比较的是类别判得对不对。两类任务的指标不能混用。
+
+## 3.2 回归指标：误差有多大
+
+先切出测试集，用一个简单线性模型 `lm()` 做预测，再算三种常见误差：
+
+```{r}
+#| label: eval-regression
+students <- read.csv("data/students.csv")
+set.seed(2026)
+test_idx <- sample.int(nrow(students), size = round(0.25 * nrow(students)))
+train <- students[-test_idx, ]
+test <- students[test_idx, ]
+fit <- lm(final_score ~ study_hours + attendance_rate + prior_score, data = train)
+pred <- predict(fit, newdata = test)
+error <- test$final_score - pred
+mse <- mean(error^2)
+rmse <- sqrt(mse)
+mae <- mean(abs(error))
+round(c(MSE = mse, RMSE = rmse, MAE = mae), 2)
+```
+
+| 指标 | 计算 | 怎么读 |
+|---|---|---|
+| MSE | 误差平方的平均 | 对大误差惩罚更重，单位是原单位的平方 |
+| RMSE | MSE 开方 | 和原标签同单位，最常用 |
+| MAE | 绝对误差的平均 | 对异常值没那么敏感，解释直观 |
+
+同一份数据上 RMSE 通常不小于 MAE。如果少数样本错得特别离谱，RMSE 会比 MAE 上升得更快。
+
+这里用决定系数 **R²** 衡量残差平方和相对于评估集总平方和的大小。总平方和以评估集的真实均值为中心：
+
+```{r}
+#| label: eval-r2
+ss_res <- sum((test$final_score - pred)^2)
+ss_tot <- sum((test$final_score - mean(test$final_score))^2)
+r2 <- 1 - ss_res / ss_tot
+round(r2, 3)
+```
+
+R² = 1 表示完美预测，R² = 0 表示两项平方和相同，R² 小于 0 表示残差平方和超过了总平方和。如果评估集的真实值完全相同，总平方和为零，这个定义下的 R² 没有定义。第 2 章的**均值预测基线**仍使用训练集均值，可以在预测时实际使用。
+
+## 3.3 分类指标：从混淆矩阵开始
+
+这次从 R 内置的 `iris` 取两种鸢尾花，用两项萼片测量值预测是否为 `virginica`。两类在这些特征上的取值有重叠，便于观察阈值的效果。每个类别各留 15 条作为测试集：
+
+```{r}
+#| label: eval-confusion
+set.seed(2026)
+flowers <- subset(iris, Species != "setosa")
+flowers$actual <- ifelse(flowers$Species == "virginica", "yes", "no")
+test_rows <- unlist(lapply(split(seq_len(nrow(flowers)), flowers$actual), sample, size = 15))
+test_cls <- flowers[test_rows, ]
+fit_cls <- glm(I(actual == "yes") ~ Sepal.Length + Sepal.Width,
+               data = flowers[-test_rows, ], family = binomial())
+prob <- unname(predict(fit_cls, newdata = test_cls, type = "response"))
+classes <- c("yes", "no")
+actual <- factor(test_cls$actual, levels = classes)
+pred_class <- factor(ifelse(prob >= 0.5, "yes", "no"), levels = classes)
+confusion <- table(actual = actual, predicted = pred_class)
+confusion
+```
+
+把「`yes`」当作正类，四个格子分别是：
+
+|  | 预测 yes | 预测 no |
+|---|---|---|
+| 实际 yes | TP（真阳性） | FN（假阴性，漏报） |
+| 实际 no | FP（假阳性，误报） | TN（真阴性） |
+
+由此得到：
+
+- **准确率**（accuracy）：`(TP + TN) / 总数`，整体判对的比例；
+- **精确率**（precision）：`TP / (TP + FP)`，判为 `yes` 的里面有多少真 `yes`；
+- **召回率**（recall / sensitivity）：`TP / (TP + FN)`，真正的 `yes` 里抓到了多少；
+- **特异度**（specificity）：`TN / (TN + FP)`，真正的 `no` 里排除了多少。
+
+```{r}
+#| label: eval-class-metrics
+tp <- confusion["yes", "yes"]
+tn <- confusion["no", "no"]
+fp <- confusion["no", "yes"]
+fn <- confusion["yes", "no"]
+round(c(
+  accuracy = (tp + tn) / (tp + tn + fp + fn),
+  precision = tp / (tp + fp),
+  recall = tp / (tp + fn),
+  specificity = tn / (tn + fp)
+), 3)
+```
+
+## 3.4 类别不平衡与准确率陷阱
+
+如果 95% 的样本都是 `no`，一个「永远猜 `no`」的模型准确率就有 95%，却一个正类都没找出来。这时要看精确率、召回率，或两者的调和平均 **F1**：
+
+```{r}
+#| label: eval-f1
+round(2 * tp / (2 * tp + fp + fn), 3)
+```
+
+如果模型一个正类也没预测，精确率的分母为零，应报告该指标未定义。如果希望把更多可疑样本送去复核，可以优先保证召回率，同时统计由此增加的误报。
+
+## 3.5 ROC 与 AUC
+
+改变阈值会得到一系列（假阳性率，真阳性率）坐标，连起来就是 ROC 曲线。AUC 是曲线下的面积，也可以理解为随机抽一对正负样本，正类得分更高记 1 分，同分记半分，取平均。AUC 为 0.5 对应随机排序的期望。类别很不平衡时，同时查看精确率和召回率，了解实际有多少误报和漏报。
+
+```{r}
+#| label: eval-auc
+pos <- prob[actual == "yes"]
+neg <- prob[actual == "no"]
+n_pos <- length(pos)
+ranks <- rank(c(pos, neg), ties.method = "average")
+rank_sum <- sum(ranks[seq_len(n_pos)])
+auc <- (rank_sum - n_pos * (n_pos + 1) / 2) / (n_pos * length(neg))
+round(auc, 3)
+```
+
+秩和公式先把正类放在前面，排名时对同分用平均秩，再取前 `n_pos` 个秩求和。如果评估集只包含一个类别，就没有正负样本对，AUC 无法计算。
+
+## 3.6 本章练习
+
+在项目根目录运行 `Rscript run.R 03`，打开 `http://localhost:3838`，动手计算误差指标、混淆矩阵与阈值变化的影响。
+
+<div class="tutorial-cta">
+<p><strong>练习入口：</strong>先在终端运行 <code>Rscript run.R 03</code>，然后打开 <code>http://localhost:3838</code>。</p>
+<a class="btn btn-primary" href="http://localhost:3838" target="_blank" rel="noopener">进入第 3 章练习</a>
+</div>
+
+## 3.7 本章小结
+
+- 回归看 MSE、RMSE、MAE、R²，分类从混淆矩阵出发看准确率、精确率、召回率、F1 和 AUC。
+- RMSE 对大误差更敏感，MAE 可以直接读成平均偏差的绝对大小。R² 使用评估集真实值的总平方和作为参照。
+- 类别不平衡时准确率会误导，应按业务代价选指标和阈值。
+- 评估一律在测试集或验证集上做，不能用训练分数代替。
+
+### 自测
+
+1. 一个模型在训练集 RMSE 很小、测试集 RMSE 很大，说明了什么？
+2. 疾病筛查更应优先提高精确率还是召回率？为什么？
+3. 为什么 AUC 不依赖某一个分类阈值？
+
+下一章从[线性回归](04-linear-regression.qmd)开始，拆开看模型怎样估计系数。

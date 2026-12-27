@@ -1,0 +1,67 @@
+---
+title: "第 6 章练习：过拟合与正则化"
+output: learnr::tutorial
+runtime: shiny_prerendered
+---
+
+```{r setup, include=FALSE}
+library(learnr)
+train_x <- scale(mtcars[, c("wt", "hp", "disp")])
+train_y <- mtcars$mpg - mean(mtcars$mpg)
+```
+
+## 练习 1：比较系数大小
+
+`train_x` 的三列已经标准化，`train_y` 已中心化。分别用 `lambda = 0` 和 `lambda = 20` 求岭回归系数，比较两组系数的平方和。
+
+```{r ridge, exercise=TRUE, exercise.lines=7}
+lambda <- c(0, 20)
+# 对每个 lambda 求解岭回归系数，再计算系数平方和。
+```
+
+```{r ridge-hint}
+# 用 crossprod(train_x) 求 X 的转置和 X 的乘积。
+# 在它上面加 lambda 乘以单位矩阵，再用 solve() 求系数。
+```
+
+```{r ridge-solution}
+lambda <- c(0, 20)
+squared_norm <- sapply(lambda, function(penalty) {
+  coefficients <- solve(crossprod(train_x) + penalty * diag(ncol(train_x)),
+                        crossprod(train_x, train_y))
+  sum(coefficients^2)
+})
+data.frame(lambda, squared_norm)
+```
+
+## 练习 2：让单变量系数恰好归零
+
+只用 `train_x` 的 `hp` 列。求出让单变量 LASSO 系数刚好变成零的最小 `lambda`，然后算一半权重时的系数。
+
+```{r lasso, exercise=TRUE, exercise.lines=5}
+horsepower <- train_x[, "hp"]
+# 算出特征与中心化标签乘积的平均值，再应用软阈值。
+```
+
+```{r lasso-hint}
+# 阈值是 abs(mean(horsepower * train_y))。
+```
+
+```{r lasso-solution}
+horsepower <- train_x[, "hp"]
+signal <- mean(horsepower * train_y)
+zero_at <- abs(signal)
+half_coef <- sign(signal) * max(zero_at - zero_at / 2, 0) / mean(horsepower^2)
+c(zero_at = zero_at, half_coef = half_coef)
+```
+
+## 自测
+
+```{r overfit-quiz}
+question("从 3 次多项式换到 16 次，训练 RMSE 下降但验证 RMSE 大幅上升，说明什么？",
+  answer("新增的灵活性可能拟合了训练噪声，验证表现变差", correct = TRUE),
+  answer("只要训练误差变小，就应该选 16 次"),
+  answer("验证集可以改回训练集来消除误差差距"),
+  allow_retry = TRUE
+)
+```

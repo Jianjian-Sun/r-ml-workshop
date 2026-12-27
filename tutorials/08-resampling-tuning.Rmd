@@ -1,0 +1,67 @@
+---
+title: "第 8 章练习：重采样与调参"
+output: learnr::tutorial
+runtime: shiny_prerendered
+---
+
+```{r setup, include=FALSE}
+library(learnr)
+set.seed(2026)
+development <- mtcars[-sample.int(nrow(mtcars), 8), c("mpg", "wt", "hp", "disp")]
+folds <- replicate(3, sample(rep(1:4, length.out = nrow(development))))
+```
+
+## 练习 1：取出一折的训练集和验证集
+
+用 `folds` 的第 1 列，从 `development` 划出第 2 折作验证。分别打印行数，并计算两份数据的车名交集有几个。
+
+```{r fold-rows, exercise=TRUE, exercise.lines=6}
+# 第一次分折中的第 2 折作验证。
+```
+
+```{r fold-rows-hint}
+# 用 folds[, 1] == 2 得到验证行的逻辑向量。
+```
+
+```{r fold-rows-solution}
+valid_rows <- folds[, 1] == 2
+train <- development[!valid_rows, ]
+valid <- development[valid_rows, ]
+c(train = nrow(train), valid = nrow(valid),
+  overlap = length(intersect(rownames(train), rownames(valid))))
+```
+
+## 练习 2：独立训练每一折
+
+在第一次分折下，用 `lm(mpg ~ wt + hp, ...)` 预测每个验证折。返回四个 RMSE 和它们的平均。
+
+```{r fold-rmse, exercise=TRUE, exercise.lines=8}
+# 每折重新拟合，再用该折的验证行计分。
+```
+
+```{r fold-rmse-hint}
+# 用 sapply(1:4, function(fold) { ... }) 遍历各折。
+# 在函数内用 folds[, 1] == fold 划定验证行。
+```
+
+```{r fold-rmse-solution}
+rmse <- sapply(1:4, function(fold) {
+  valid_rows <- folds[, 1] == fold
+  fit <- lm(mpg ~ wt + hp, data = development[!valid_rows, ])
+  valid <- development[valid_rows, ]
+  sqrt(mean((valid$mpg - predict(fit, newdata = valid))^2))
+})
+rmse
+mean(rmse)
+```
+
+## 自测
+
+```{r tuning-quiz}
+question("在交叉验证中选好树深后，最终测试前该用哪些数据重训？",
+  answer("全部开发数据", correct = TRUE),
+  answer("只有上一折的验证数据"),
+  answer("开发数据与最终测试数据合并"),
+  allow_retry = TRUE
+)
+```

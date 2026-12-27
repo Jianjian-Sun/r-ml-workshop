@@ -1,0 +1,73 @@
+---
+title: "09 特征工程与预处理"
+description: "用训练数据估计插补和缩放参数，把相同的处理应用到未来数据。"
+---
+
+## 9.1 先决定训练时能看到什么
+
+`datasets::airquality` 记录了 1973 年纽约 5–9 月的空气质量。我们用当天温度 `Temp`、风速 `Wind` 和太阳辐射 `Solar.R` 估计当天 `Ozone`。这个场景假设气象数据已经可用。5–8 月用来学习预处理参数，9 月作为后到数据。两份数据里都可能有缺失值。
+
+```{r}
+weather <- datasets::airquality
+train <- subset(weather, Month < 9)
+assessment <- subset(weather, Month == 9)
+cbind(
+  train = colSums(is.na(train)),
+  assessment = colSums(is.na(assessment))
+)
+```
+
+`Ozone` 是标签。有真实测量的行才能训练或计分。气象特征缺失时，可以用训练阶段学到的规则生成可用的输入。
+
+## 9.2 拟合并应用预处理
+
+下面把太阳辐射的训练中位数和温度的训练均值、标准差存下来。风速则按事先给定的 10 mph 阈值编码。`Wind` 在这份数据里没有缺失，两份数据共用事先确定的类别水平。
+
+```{r}
+prep <- list(
+  solar_median = median(train$Solar.R, na.rm = TRUE),
+  temp_center = mean(train$Temp),
+  temp_scale = sd(train$Temp)
+)
+
+transform_inputs <- function(data, prep) {
+  solar <- data$Solar.R
+  solar[is.na(solar)] <- prep$solar_median
+  data.frame(
+    solar = solar,
+    solar_missing = as.integer(is.na(data$Solar.R)),
+    temp_z = (data$Temp - prep$temp_center) / prep$temp_scale,
+    wind_band = factor(ifelse(data$Wind < 10, "low", "high"), levels = c("low", "high"))
+  )
+}
+
+train_features <- transform_inputs(train, prep)
+assessment_features <- transform_inputs(assessment, prep)
+head(assessment_features)
+round(c(train_temp_z = mean(train_features$temp_z),
+        assessment_temp_z = mean(assessment_features$temp_z)), 3)
+```
+
+9 月标准化后的温度均值可以偏离 0，这反映出两段时间温度不同。`solar_missing` 标记哪些太阳辐射值被填补过。留不留这个变量，应该在验证中比较。
+
+## 9.3 检查编码和特征筛选
+
+字符类别送入需要数值矩阵的模型前，可以用 `model.matrix()` 编成指示变量。公式带截距时，`low` 是参考水平，`wind_bandhigh` 表示是否为 `high`。预处理函数固定了因子水平，训练和评估的列名会对齐。
+
+```{r}
+feature_formula <- ~ solar + solar_missing + temp_z + wind_band
+train_matrix <- model.matrix(feature_formula, train_features)
+assessment_matrix <- model.matrix(feature_formula, assessment_features)
+colnames(train_matrix)
+identical(colnames(train_matrix), colnames(assessment_matrix))
+```
+
+如果要筛掉常量特征、从高度相关的特征中留一列，或按与标签的关系筛选，都只在训练子集上决定保留的列名，再用同一份列名选择评估集。交叉验证时，每一折都应重新估计这些列。只筛完一次再分折会把验证折的分布带进模型选择。
+
+## 9.4 本章练习
+
+在项目根目录运行 `Rscript run.R 09`，练习复用训练中位数、检查温度缩放和因子编码。
+
+<a class="btn btn-primary" href="http://localhost:3838" target="_blank" rel="noopener">进入第 9 章练习</a>
+
+下一章沿用这份数据，把[时间验证、模型比较和测试评估](10-modeling-project.qmd)连起来。

@@ -1,0 +1,94 @@
+---
+title: "第 12 章练习：模型解释"
+output: learnr::tutorial
+runtime: shiny_prerendered
+---
+
+```{r setup, include=FALSE}
+library(learnr)
+observed <- subset(datasets::airquality, !is.na(Ozone))
+train <- subset(observed, Month < 9)
+assessment <- subset(observed, Month == 9)
+fit <- rpart::rpart(Ozone ~ Temp + Wind, data = train, method = "anova",
+                    control = rpart::rpart.control(maxdepth = 3, minsplit = 10, xval = 0))
+prediction <- predict(fit, newdata = assessment)
+base_mae <- mean(abs(assessment$Ozone - prediction))
+```
+
+## 练习 1：打乱风速后的误差
+
+对 `assessment$Wind` 做 20 次置换。其它列和 `fit` 保持相同，返回置换后平均 MAE 比 `base_mae` 增加多少。
+
+```{r permutation, exercise=TRUE, exercise.lines=8}
+set.seed(2026)
+# 每轮重新复制评估数据，打乱风速并预测。
+```
+
+```{r permutation-hint}
+# 用 replicate(20, { ... }) 重复，并在内部用 sample() 打乱 Wind。
+```
+
+```{r permutation-solution}
+set.seed(2026)
+increase <- replicate(20, {
+  shuffled <- assessment
+  shuffled$Wind <- sample(shuffled$Wind)
+  shuffled_pred <- predict(fit, newdata = shuffled)
+  mean(abs(assessment$Ozone - shuffled_pred)) - base_mae
+})
+mean(increase)
+```
+
+## 练习 2：温度固定时的预测
+
+把评估集的温度分别设为 70°F 和 85°F，两次都保留原风速。分别汇报平均预测，再计算两者相差多少。
+
+```{r dependence, exercise=TRUE, exercise.lines=8}
+temperatures <- c(70, 85)
+# 每个温度创建一份评估数据并取平均预测。
+```
+
+```{r dependence-hint}
+# 在 sapply() 内用 transform(assessment, Temp = temperature)。
+```
+
+```{r dependence-solution}
+temperatures <- c(70, 85)
+mean_prediction <- sapply(temperatures, function(temperature) {
+  scenario <- transform(assessment, Temp = temperature)
+  mean(predict(fit, newdata = scenario))
+})
+data.frame(temperatures, mean_prediction)
+diff(mean_prediction)
+```
+
+## 练习 3：按日子分组检查低估
+
+用 `prediction` 计算逐日误差。分别返回低于与不低于 80°F 的样本数、带符号平均误差和 MAE。
+
+```{r error-groups, exercise=TRUE, exercise.lines=8}
+# 先按温度切组，再汇总各组的误差。
+```
+
+```{r error-groups-hint}
+# 用 split(error, assessment$Temp >= 80) 分出两组误差。
+```
+
+```{r error-groups-solution}
+error <- assessment$Ozone - prediction
+groups <- split(error, assessment$Temp >= 80)
+do.call(rbind, lapply(groups, function(values) {
+  data.frame(n = length(values), mean_error = mean(values), MAE = mean(abs(values)))
+}))
+```
+
+## 自测
+
+```{r interpretation-quiz}
+question("打乱风速后 MAE 增加，当前结果支持哪句话？",
+  answer("当前模型在这批样本上的预测依赖风速所携带的信息", correct = TRUE),
+  answer("现实中调高风速一定会让臭氧降低"),
+  answer("所有别的模型中风速也一定最重要"),
+  allow_retry = TRUE
+)
+```

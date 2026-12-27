@@ -1,0 +1,81 @@
+---
+title: "06 过拟合与正则化"
+description: "比较不同复杂度的模型，用岭回归缩小系数，理解 LASSO 如何得到零系数。"
+---
+
+## 6.1 训练误差为什么能降，验证误差却会上升
+
+先造一组有弯曲趋势和随机噪声的数据。留出 20 行做验证，在同样的训练行上拟合 1 次、3 次和 16 次多项式。`poly()` 的基由训练数据构建，`predict()` 会用同一套基计算验证集预测。
+
+```{r}
+set.seed(2026)
+curve_data <- data.frame(x = runif(80))
+curve_data$y <- sin(2 * pi * curve_data$x) + rnorm(80, sd = 0.25)
+valid_rows <- sample.int(nrow(curve_data), size = 20)
+train_curve <- curve_data[-valid_rows, ]
+valid_curve <- curve_data[valid_rows, ]
+
+degree_scores <- do.call(rbind, lapply(c(1, 3, 16), function(degree) {
+  fit <- lm(y ~ poly(x, degree), data = train_curve)
+  data.frame(
+    degree = degree,
+    train_rmse = sqrt(mean(residuals(fit)^2)),
+    valid_rmse = sqrt(mean((valid_curve$y - predict(fit, newdata = valid_curve))^2))
+  )
+}))
+round(degree_scores, 3)
+```
+
+一次模型只会拟合直线，容易漏掉弯曲结构。这类系统偏差称为**偏差**。高次模型更灵活，训练误差会下降，但换一批训练样本，拟合曲线可能变化很大。这种对抽样的敏感程度称为**方差**。单次切分只能展示一次训练和验证的差距，比较稳定性需要重复抽样。
+
+## 6.2 岭回归用平方惩罚缩小系数
+
+岭回归最小化「残差平方和 + `lambda` × 系数平方和」。截距通常不受惩罚。现在用 `mtcars` 中的重量 `wt`、马力 `hp` 和排量 `disp` 预测油耗指标 `mpg`，在开发训练子集上估计均值、标准差，并用它们处理留出的验证行。统一尺度后，一个标准差的变化会受到同样尺度的惩罚。
+
+```{r}
+features <- c("wt", "hp", "disp")
+set.seed(2026)
+valid_rows <- sample.int(nrow(mtcars), 8)
+train_cars <- mtcars[-valid_rows, ]
+valid_cars <- mtcars[valid_rows, ]
+train_x <- scale(train_cars[, features])
+valid_x <- scale(valid_cars[, features],
+                 center = attr(train_x, "scaled:center"),
+                 scale = attr(train_x, "scaled:scale"))
+train_y_mean <- mean(train_cars$mpg)
+train_y_centered <- train_cars$mpg - train_y_mean
+
+ridge_coef <- function(lambda) {
+  solve(crossprod(train_x) + lambda * diag(ncol(train_x)),
+        crossprod(train_x, train_y_centered))
+}
+unpenalized <- ridge_coef(0)
+penalized <- ridge_coef(10)
+round(cbind(least_squares = unpenalized, ridge = penalized), 3)
+ridge_pred <- train_y_mean + drop(valid_x %*% penalized)
+sqrt(mean((valid_cars$mpg - ridge_pred)^2))
+```
+
+`lambda = 0` 时回到最小二乘。增加 `lambda` 会缩小系数向量的整体大小，单个系数未必逐一单调变小。标准化后的训练输入以零为中心，加回 `train_y_mean` 就把预测值变回原来的 `mpg` 尺度。第 8 章会用交叉验证比较候选超参数。
+
+## 6.3 LASSO 用绝对值惩罚
+
+LASSO 把惩罚项改成系数绝对值的和，部分系数可以变成精确的零。下面只保留一个已中心化、标准化的变量 `wt`。在这个特例中，令 `signal` 为特征与中心化标签乘积的均值，惩罚权重达到 `abs(signal)` 时系数会变为零。这段代码使用的损失是 `mean(error^2) / 2 + lambda * abs(coef)`，所以 `lambda` 的数值尺度与上面的岭回归不同。
+
+```{r}
+weight <- train_x[, "wt"]
+signal <- mean(weight * train_y_centered)
+lambda <- c(0, abs(signal) / 2, abs(signal))
+lasso_weight <- sign(signal) * pmax(abs(signal) - lambda, 0) / mean(weight^2)
+round(data.frame(lambda, lasso_weight), 3)
+```
+
+这叫软阈值。多个相关变量同时进入模型时，需要联合求解，不能对各列独立套这个公式。两个变量很相似时，LASSO 可能在不同切分中留下不同的变量，因此一次拟合得到的零系数不适合当成变量毫无作用的证据。
+
+## 6.4 本章练习
+
+在项目根目录运行 `Rscript run.R 06`，练习判断过拟合、计算岭回归系数和理解 LASSO 的零系数。
+
+<a class="btn btn-primary" href="http://localhost:3838" target="_blank" rel="noopener">进入第 6 章练习</a>
+
+下一章换一种建模方式，学习[决策树和随机森林](07-tree-models.qmd)怎样使用分裂规则。

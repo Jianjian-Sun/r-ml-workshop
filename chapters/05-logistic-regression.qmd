@@ -1,0 +1,71 @@
+---
+title: "05 逻辑回归与分类"
+description: "拟合二分类概率，在验证集选择阈值，然后计算测试误报与漏报。"
+---
+
+## 5.1 从类别转成概率
+
+这次用 `datasets::iris` 中的 `versicolor` 和 `virginica`，仅用萼片长度和宽度预测品种。把 `virginica` 编成 1。逻辑回归假设对数胜算 `log(p / (1 - p))` 是特征的线性组合。`plogis()` 将线性分数压到 0 和 1 之间，得到模型估计的正类概率。
+
+每类有 50 条，先为每个类别抽 30 条训练、10 条验证、10 条测试。模型看到训练集的品种标签，验证集标签用来选阈值，测试集留到最后。
+
+```{r}
+flowers <- subset(datasets::iris, Species != "setosa")
+flowers$positive <- as.integer(flowers$Species == "virginica")
+
+set.seed(2026)
+rows_by_class <- lapply(split(seq_len(nrow(flowers)), flowers$positive), sample)
+train <- flowers[unlist(lapply(rows_by_class, head, 30)), ]
+valid <- flowers[unlist(lapply(rows_by_class, function(rows) rows[31:40])), ]
+test <- flowers[unlist(lapply(rows_by_class, tail, 10)), ]
+
+fit <- glm(positive ~ Sepal.Length + Sepal.Width, data = train, family = binomial())
+round(exp(coef(fit)), 2)
+```
+
+固定萼片宽度时，萼片每长 1 cm，正类胜算乘上 `exp(coef(fit)["Sepal.Length"])`。胜算是 `p / (1 - p)`，不同起点的概率乘上相同的胜算倍数后，概率本身会变化不同的幅度。
+
+## 5.2 分类阈值由误判代价决定
+
+假设漏掉一朵 `virginica` 的代价是误报的两倍。我们在验证集比较 0.3、0.5、0.7 三个阈值，记录误报 `FP`、漏报 `FN` 与总成本。
+
+```{r}
+valid_prob <- predict(fit, newdata = valid, type = "response")
+thresholds <- c(0.3, 0.5, 0.7)
+threshold_scores <- do.call(rbind, lapply(thresholds, function(threshold) {
+  predicted <- valid_prob >= threshold
+  fp <- sum(predicted & valid$positive == 0)
+  fn <- sum(!predicted & valid$positive == 1)
+  data.frame(threshold = threshold, FP = fp, FN = fn, cost = fp + 2 * fn)
+}))
+threshold_scores
+chosen <- threshold_scores$threshold[which.min(threshold_scores$cost)]
+chosen
+```
+
+阈值调低时，被判作正类的样本增多或保持不变，漏报数就会减少或保持不变，误报数可能随之上升。部署对象里正类较少时，准确率对误报和漏报的反映有限，应该同时说明两类数量以及精确率和召回率。
+
+## 5.3 冻结模型和阈值后评估
+
+把选好的阈值应用到 `test` 的概率。固定 `table()` 的两个因子水平可以保留计数为零的格子。
+
+```{r}
+test_prob <- predict(fit, newdata = test, type = "response")
+test_pred <- as.integer(test_prob >= chosen)
+table(
+  actual = factor(test$positive, levels = 0:1),
+  predicted = factor(test_pred, levels = 0:1)
+)
+```
+
+测试集有 10 个真实正类，表中实际为 1 的那行告诉你其中有多少被发现。固定阈值前应确认验证数据代表预期场景。部署后正类比例、测量条件或误判代价发生变化，原来的阈值也可能需要重新验证。
+
+## 5.4 本章练习
+
+在项目根目录运行 `Rscript run.R 05`，练习从线性分数恢复概率，并按误判代价选阈值。
+
+<a class="btn btn-primary" href="http://localhost:3838" target="_blank" rel="noopener">进入第 5 章练习</a>
+
+想一想：如果复核每朵花的成本上升，你会怎样修改验证集的成本公式？
+
+下一章用[正则化](06-regularization.qmd)控制模型的复杂度。

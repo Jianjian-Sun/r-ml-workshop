@@ -1,0 +1,66 @@
+---
+title: "第 11 章练习：无监督学习"
+output: learnr::tutorial
+runtime: shiny_prerendered
+---
+
+```{r setup, include=FALSE}
+library(learnr)
+measurements <- iris[, c("Sepal.Length", "Sepal.Width", "Petal.Length", "Petal.Width")]
+scaled <- scale(measurements)
+```
+
+## 练习 1：PCA 前两维保留了多少信息
+
+用 `scaled` 拟合 PCA，计算前两主成分累计解释的方差比例，再看第一主成分里绝对权重最大的是哪列。
+
+```{r pca-share, exercise=TRUE, exercise.lines=6}
+# 用 prcomp() 拟合，并从 sdev 与 rotation 读取结果。
+```
+
+```{r pca-share-hint}
+# 每个主成分的方差等于该主成分 sdev 的平方。
+```
+
+```{r pca-share-solution}
+pca <- prcomp(scaled, center = FALSE, scale. = FALSE)
+variances <- pca$sdev^2
+sum(variances[1:2]) / sum(variances)
+rownames(pca$rotation)[which.max(abs(pca$rotation[, 1]))]
+```
+
+## 练习 2：比较两组和三组
+
+在 `scaled` 上分别跑 `k = 2` 和 `k = 3`，各使用 30 个随机初始解。比较簇内平方和与平均轮廓系数。
+
+```{r cluster-quality, exercise=TRUE, exercise.lines=8}
+set.seed(2026)
+distances <- dist(scaled)
+# 遍历两个 k，计算两种指标。
+```
+
+```{r cluster-quality-hint}
+# kmeans() 结果对象的 tot.withinss 是簇内平方和。
+# cluster::silhouette() 的 sil_width 列给出逐样本轮廓系数。
+```
+
+```{r cluster-quality-solution}
+set.seed(2026)
+distances <- dist(scaled)
+do.call(rbind, lapply(2:3, function(groups) {
+  fit <- kmeans(scaled, centers = groups, nstart = 30)
+  data.frame(k = groups, within_ss = fit$tot.withinss,
+             silhouette = mean(cluster::silhouette(fit$cluster, distances)[, "sil_width"]))
+}))
+```
+
+## 自测
+
+```{r label-quiz}
+question("在拟合 K-means 前，为什么把 Species 列留在特征之外？",
+  answer("希望按测量值发现结构，最后才和已知标签对照", correct = TRUE),
+  answer("只要删除 Species，算法就保证找出三组"),
+  answer("为了让每个簇都包含同样多的花"),
+  allow_retry = TRUE
+)
+```

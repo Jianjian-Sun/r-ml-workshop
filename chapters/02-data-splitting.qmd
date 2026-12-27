@@ -1,0 +1,143 @@
+---
+title: "02 数据与数据切分"
+description: "训练集、验证集、测试集、随机种子、分层切分和数据泄漏。"
+---
+
+## 本章目标
+
+学完这一章，你应该能回答三个问题：
+
+- 为什么要先把数据切开，而不是用全部数据训练和评估？
+- 训练集、验证集、测试集各自负责什么？
+- 为什么切分之前做缩放、筛特征或填补缺失值会造成数据泄漏？
+
+## 2.1 把「考试」和「复习」分开
+
+机器学习里的评估像一场考试：训练集是平时复习用的习题，测试集是没见过的新题。如果复习时就把考卷背下来，考分再高也说明不了真实水平。
+
+用同样的数据既训练又评估，模型可能只是记住了这些样本；只有让模型对没参与训练的数据做预测，估计出来的表现才接近它遇到新数据时的表现。
+
+## 2.2 先认识这份数据
+
+这一章继续用 `data/students.csv` 里的 30 名学生数据，预测期末成绩 `final_score`。先看看各列和标签分布：
+
+```{r}
+#| label: split-inspect
+students <- read.csv("data/students.csv")
+str(students)
+summary(students$final_score)
+```
+
+## 2.3 按比例随机切分
+
+常见做法是留出 20%–30% 作为测试集，其余用于训练。R 基础包里的 `sample.int()` 就能完成随机切分；设一个随机种子 `set.seed()`，切分结果才可重复：
+
+```{r}
+#| label: split-random
+set.seed(2026)
+n <- nrow(students)
+test_idx <- sample.int(n, size = round(0.25 * n))
+train <- students[-test_idx, ]
+test <- students[test_idx, ]
+nrow(train)
+nrow(test)
+```
+
+训练和测试的行号互不重叠，测试集的 `final_score` 在训练阶段不参与拟合。随机数种子不是模型的一部分，它只保证「这次切分和下次一样」，方便比较不同模型。
+
+## 2.4 分类任务可以按标签分层
+
+如果标签是类别，比如 `passed`（`yes` / `no`），简单随机切分可能让测试集里某一类太少，甚至没有。分层切分（stratified split）按类别比例分别抽样：
+
+```{r}
+#| label: split-stratified
+set.seed(2026)
+strat_split <- function(data, group, rate = 0.25) {
+  test_rows <- lapply(split(seq_len(nrow(data)), data[[group]]), function(idx) {
+    idx[sample.int(length(idx), size = round(length(idx) * rate))]
+  })
+  idx <- unlist(test_rows)
+  list(train = data[-idx, ], test = data[idx, ])
+}
+by_pass <- strat_split(students, "passed")
+table(by_pass$train$passed)
+table(by_pass$test$passed)
+```
+
+训练集和测试集里 `passed` 的比例都接近原始的 21 : 9。样本量更小时，分层尤其重要。
+
+切分还要配合模型将来的使用场景。将来要预测**新学生**时，同一学生的多条记录要整组放在一边。将来要预测**下一学期**时，训练用较早的学期，测试用较晚的学期。确定分组或时间边界之后，再考虑怎样让类别比例尽量接近。
+
+## 2.5 验证集与测试集的分工
+
+如果只用「训练集 + 测试集」，每次调超参数或挑模型都看测试集，测试集就会慢慢变成另一份训练集，评估结果偏乐观。更稳妥的做法是三份数据：
+
+| 数据 | 用来做什么 | 能不能拿来调模型 |
+|---|---|---|
+| 训练集 | 拟合模型参数 | 是 |
+| 验证集 | 比较模型、选超参数 | 是 |
+| 测试集 | 最后估一次泛化表现 | 否，尽量只用一次 |
+
+样本少时，三份切分会让每份都太小；第 8 章的交叉验证会在有限样本下更充分地利用训练数据。
+
+## 2.6 数据泄漏：最隐蔽的错误
+
+**数据泄漏**（data leakage）指测试集的信息以任何形式进了训练过程。常见来源有三种：
+
+1. **先做预处理，再切分**：如果在切分前对整份数据做标准化、填补缺失值或筛选特征，测试集的均值和分布就混进了训练阶段；
+2. **把标签带进特征**：`final_score` 和 `passed` 高度相关，预测 `passed` 时若把 `final_score` 放进特征，等于提前知道答案；
+3. **同一对象分散在两边**：同一学生、同一时间段的重复记录若分别出现在训练和测试中，测试就不算「没见过」。
+
+正确顺序是：**先切分，再只在训练集上拟合预处理，再应用到测试集**。用 `students` 演示均值和标准差必须分开算：
+
+```{r}
+#| label: split-scaling
+train_hours <- train$study_hours
+test_hours <- test$study_hours
+mu <- mean(train_hours)
+sigma <- sd(train_hours)
+train_z <- (train_hours - mu) / sigma
+test_z <- (test_hours - mu) / sigma
+c(train_mean = mu, test_mean = mean(test_hours),
+  train_scaled_mean = mean(train_z), test_scaled_mean = mean(test_z))
+```
+
+`test_z` 用训练集的 `mu` 和 `sigma` 转换，所以测试集没有反向影响训练。
+
+## 2.7 先建一个基线
+
+切完数据后先别急着上复杂模型。最简单的基线是「永远预测训练集的均值」：
+
+```{r}
+#| label: split-baseline
+baseline_pred <- rep(mean(train$final_score), nrow(test))
+baseline_mae <- mean(abs(test$final_score - baseline_pred))
+round(baseline_mae, 2)
+```
+
+后面的回归模型要低于这个 MAE，才算真的学到了东西。基线让「模型好不好」有了一个具体参照。
+
+## 2.8 本章练习
+
+在项目根目录运行 `Rscript run.R 02`，然后打开 `http://localhost:3838`，完成切分、分层、识别泄漏和基线计算四组练习。
+
+<div class="tutorial-cta">
+<p><strong>练习入口：</strong>先在终端运行 <code>Rscript run.R 02</code>，然后打开 <code>http://localhost:3838</code>。</p>
+<a class="btn btn-primary" href="http://localhost:3838" target="_blank" rel="noopener">进入第 2 章练习</a>
+</div>
+
+## 2.9 本章小结
+
+- 用没参与训练的数据评估，才能估计泛化能力。
+- 训练集拟合参数，验证集选模型或超参数，测试集只在最后用一次。
+- 随机种子让切分可重复；分类任务按比例分层切分。
+- 预处理必须先切分、再只在训练集上拟合，避免数据泄漏。
+- 先算一个简单基线，后续模型要跟它比。
+
+### 自测
+
+1. 为什么在切分前对整个数据集做标准化会造成数据泄漏？
+2. 预测 `passed` 时，为什么不能把 `final_score` 当作特征？
+3. 如果反复根据测试集分数调整超参数，会出现什么问题？
+
+下一章学习怎样在留出的样本上[计算并解读评估指标](03-evaluation.qmd)。

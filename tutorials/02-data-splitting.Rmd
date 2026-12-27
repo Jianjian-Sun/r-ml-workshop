@@ -1,0 +1,149 @@
+---
+title: "第 2 章练习：数据与数据切分"
+output: learnr::tutorial
+runtime: shiny_prerendered
+---
+
+```{r setup, include=FALSE}
+library(learnr)
+knitr::opts_chunk$set(echo = FALSE)
+students_path <- normalizePath(file.path("..", "data", "students.csv"))
+students <- read.csv(students_path)
+```
+
+## 开始之前
+
+这份练习对应第 2 章「数据与数据切分」。代码都可以在本机直接运行。
+
+## 练习 1：随机切分
+
+设种子为 2026，把 30 行数据按 25% 抽出测试集，其余作为训练集。
+
+```{r split-random, exercise=TRUE, exercise.lines=6}
+# set.seed(2026)
+# test_idx <- sample.int(nrow(students), size = round(0.25 * nrow(students)))
+train <- students[-test_idx, ]
+test <- students[test_idx, ]
+nrow(train)
+nrow(test)
+```
+
+```{r split-random-hint}
+set.seed(2026)
+test_idx <- sample.int(nrow(students), size = round(0.25 * nrow(students)))
+```
+
+```{r split-random-solution}
+set.seed(2026)
+test_idx <- sample.int(nrow(students), size = round(0.25 * nrow(students)))
+train <- students[-test_idx, ]
+test <- students[test_idx, ]
+nrow(train)
+nrow(test)
+```
+
+```{r split-random-quiz}
+question("本题用 round(0.25 * 30) 指定大小，测试集有多少行？",
+  answer("8", correct = TRUE),
+  answer("7", correct = FALSE),
+  answer("22", correct = FALSE),
+  allow_retry = TRUE,
+  random_answer_order = TRUE
+)
+```
+
+## 练习 2：分层切分
+
+按 `passed` 分层切出 25% 测试集，并比较训练集与测试集里的类别分布。
+
+```{r split-strat, exercise=TRUE, exercise.lines=8}
+set.seed(2026)
+groups <- split(seq_len(nrow(students)), students$passed)
+# 按组抽取测试行，再用这些行号分别查看两份数据的标签。
+```
+
+```{r split-strat-hint}
+# 用 lapply() 遍历 groups，每组抽取 round(0.25 * length(rows)) 行。
+# 用 unlist() 把各组抽到的行号合并为一个向量。
+```
+
+```{r split-strat-solution}
+set.seed(2026)
+groups <- split(seq_len(nrow(students)), students$passed)
+test_idx <- unlist(lapply(groups, function(rows) {
+  rows[sample.int(length(rows), size = round(0.25 * length(rows)))]
+}))
+table(train = students$passed[-test_idx])
+table(test = students$passed[test_idx])
+```
+
+```{r split-strat-quiz}
+question("分类任务为什么要做分层切分？",
+  answer("保证训练集和测试集的类别比例接近", correct = TRUE),
+  answer("让模型训练得更快", correct = FALSE),
+  answer("让测试集只包含多数类", correct = FALSE),
+  allow_retry = TRUE,
+  random_answer_order = TRUE
+)
+```
+
+## 练习 3：找出数据泄漏
+
+```{r leakage}
+quiz(
+  question("下面哪种做法会造成数据泄漏？",
+    answer("先对整份数据标准化，再切分训练集和测试集", correct = TRUE),
+    answer("先切分，再只用训练集计算均值和标准差", correct = FALSE),
+    answer("在训练集上拟合模型，用测试集评估一次", correct = FALSE),
+    allow_retry = TRUE,
+    random_answer_order = TRUE
+  ),
+  question("要预测 passed，下面哪一列不能作为特征？",
+    answer("study_hours", correct = FALSE),
+    answer("final_score", correct = TRUE),
+    answer("attendance_rate", correct = FALSE),
+    allow_retry = TRUE,
+    random_answer_order = TRUE
+  )
+)
+```
+
+## 练习 4：计算基线 MAE
+
+用训练集 `final_score` 的均值作为所有测试样本的预测，计算 MAE。
+
+```{r baseline, exercise=TRUE, exercise.lines=5}
+set.seed(2026)
+test_idx <- sample.int(nrow(students), size = round(0.25 * nrow(students)))
+train <- students[-test_idx, ]
+test <- students[test_idx, ]
+# 用训练集均值预测测试集
+baseline_pred <- NA_real_
+```
+
+```{r baseline-hint}
+# 每行的预测都一样，可以先算一个均值，再和测试集每行真实值相减。
+```
+
+```{r baseline-solution}
+set.seed(2026)
+test_idx <- sample.int(nrow(students), size = round(0.25 * nrow(students)))
+train <- students[-test_idx, ]
+test <- students[test_idx, ]
+baseline_pred <- rep(mean(train$final_score), nrow(test))
+round(mean(abs(test$final_score - baseline_pred)), 2)
+```
+
+```{r baseline-quiz}
+question("基线模型的作用是什么？",
+  answer("给后续模型提供一个最低要超过的参照", correct = TRUE),
+  answer("替代测试集，省掉评估步骤", correct = FALSE),
+  answer("保证模型永远不会过拟合", correct = FALSE),
+  allow_retry = TRUE,
+  random_answer_order = TRUE
+)
+```
+
+## 完成啦
+
+下一章会系统讲回归和分类的评估指标，把「模型好不好」量化清楚。

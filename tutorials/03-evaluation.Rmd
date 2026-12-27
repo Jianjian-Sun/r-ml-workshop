@@ -1,0 +1,142 @@
+---
+title: "第 3 章练习：模型评估基础"
+output: learnr::tutorial
+runtime: shiny_prerendered
+---
+
+```{r setup, include=FALSE}
+library(learnr)
+knitr::opts_chunk$set(echo = FALSE)
+students_path <- normalizePath(file.path("..", "data", "students.csv"))
+students <- read.csv(students_path)
+set.seed(2026)
+test_idx <- sample.int(nrow(students), size = round(0.25 * nrow(students)))
+train <- students[-test_idx, ]
+test <- students[test_idx, ]
+fit <- lm(final_score ~ study_hours + attendance_rate + prior_score, data = train)
+pred <- predict(fit, newdata = test)
+actual <- c("no", "yes", "yes", "no", "yes", "no", "yes", "no")
+prob <- c(0.10, 0.73, 0.52, 0.52, 0.81, 0.62, 0.32, 0.18)
+```
+
+## 开始之前
+
+这份练习对应第 3 章「模型评估基础」，所有指标都在已切好的测试集上计算。
+
+## 练习 1：算回归误差
+
+用 `pred` 和 `test$final_score` 计算 RMSE 和 MAE。
+
+```{r regression-metrics, exercise=TRUE, exercise.lines=5}
+error <- test$final_score - pred
+rmse <- NA_real_
+mae <- NA_real_
+round(c(RMSE = rmse, MAE = mae), 2)
+```
+
+```{r regression-metrics-hint}
+# RMSE 先求平方的平均再开方，MAE 先取绝对值再求平均。
+```
+
+```{r regression-metrics-solution}
+error <- test$final_score - pred
+rmse <- sqrt(mean(error^2))
+mae <- mean(abs(error))
+round(c(RMSE = rmse, MAE = mae), 2)
+```
+
+```{r regression-metrics-quiz}
+question("如果测试集里有几个样本预测错得特别离谱，哪个指标上升更明显？",
+  answer("RMSE", correct = TRUE),
+  answer("MAE", correct = FALSE),
+  answer("两者完全一样", correct = FALSE),
+  allow_retry = TRUE,
+  random_answer_order = TRUE
+)
+```
+
+## 练习 2：混淆矩阵
+
+`actual` 和 `prob` 是另外给定的 8 条分类评估样本及其正类概率。把概率按 0.5 分成两类，计算四个格子的数量，再改用 0.3 比较漏报和误报。
+
+```{r confusion, exercise=TRUE, exercise.lines=6}
+threshold <- 0.5
+# 用 threshold 得到 pred_class，再用 table() 计数。
+```
+
+```{r confusion-hint}
+# 用 ifelse(prob >= threshold, "yes", "no") 得到预测类别。
+# 将实际和预测的水平都固定为 c("yes", "no")，保留计数为零的格子。
+```
+
+```{r confusion-solution}
+classes <- c("yes", "no")
+for (threshold in c(0.5, 0.3)) {
+  pred_class <- ifelse(prob >= threshold, "yes", "no")
+  print(threshold)
+  print(table(actual = factor(actual, levels = classes),
+              predicted = factor(pred_class, levels = classes)))
+}
+```
+
+```{r confusion-quiz}
+question("实际 yes、预测 no 的样本属于？",
+  answer("TP", correct = FALSE),
+  answer("FP", correct = FALSE),
+  answer("FN（漏报）", correct = TRUE),
+  allow_retry = TRUE,
+  random_answer_order = TRUE
+)
+```
+
+## 练习 3：精确率、召回率与阈值
+
+```{r metrics-quiz}
+quiz(
+  question("精确率（precision）的分母是什么？",
+    answer("所有实际正类 TP + FN", correct = FALSE),
+    answer("所有预测正类 TP + FP", correct = TRUE),
+    answer("全部样本", correct = FALSE),
+    allow_retry = TRUE,
+    random_answer_order = TRUE
+  ),
+  question("把分类阈值从 0.5 调低到 0.2，通常会怎样？",
+    answer("召回率不会下降，精确率可能下降", correct = TRUE),
+    answer("召回率下降，精确率一定上升", correct = FALSE),
+    answer("两个指标都不变", correct = FALSE),
+    allow_retry = TRUE,
+    random_answer_order = TRUE
+  ),
+  question("99% 样本为负类时，只看准确率为什么危险？",
+    answer("全猜负类也能有很高准确率，却漏掉全部正类", correct = TRUE),
+    answer("准确率无法计算", correct = FALSE),
+    answer("准确率一定低于 50%", correct = FALSE),
+    allow_retry = TRUE,
+    random_answer_order = TRUE
+  )
+)
+```
+
+## 练习 4：通过样本对计算 AUC
+
+用 `outer()` 对比每个正类和每个负类的分数。正类得分更高积 1 分，同分积半分，得到 AUC。
+
+```{r auc-pairs, exercise=TRUE, exercise.lines=5}
+pos <- prob[actual == "yes"]
+neg <- prob[actual == "no"]
+# 比较每一对正类和负类分数。
+```
+
+```{r auc-pairs-hint}
+# outer(pos, neg, ">") 会为每一对分数返回 TRUE 或 FALSE。
+```
+
+```{r auc-pairs-solution}
+pos <- prob[actual == "yes"]
+neg <- prob[actual == "no"]
+mean(outer(pos, neg, ">") + 0.5 * outer(pos, neg, "=="))
+```
+
+## 完成啦
+
+下一章会正式讲线性回归：模型怎么从数据里学到系数，以及怎么解释这些系数。

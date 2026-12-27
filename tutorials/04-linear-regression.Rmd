@@ -1,0 +1,64 @@
+---
+title: "第 4 章练习：线性回归"
+output: learnr::tutorial
+runtime: shiny_prerendered
+---
+
+```{r setup, include=FALSE}
+library(learnr)
+students <- read.csv("../data/students.csv")
+set.seed(2026)
+test_rows <- sample.int(nrow(students), round(0.25 * nrow(students)))
+train <- students[-test_rows, ]
+test <- students[test_rows, ]
+fit <- lm(final_score ~ study_hours + attendance_rate + prior_score, data = train)
+```
+
+## 练习 1：单特征模型
+
+用 `train` 拟合期末成绩和学习时长的直线。取出斜率，计算沿这条直线从 3 小时到 5 小时的预测差。
+
+```{r slope, exercise=TRUE}
+# 拟合模型并计算两小时的预测差。
+```
+
+```{r slope-hint}
+# 用 coef() 按名称取 study_hours，再乘以两小时。
+```
+
+```{r slope-solution}
+simple <- lm(final_score ~ study_hours, data = train)
+unname(coef(simple)["study_hours"] * 2)
+```
+
+## 练习 2：和基线比较
+
+`fit` 已用三个特征在训练集上拟合完成。算出它在 `test` 上的 MAE，再和训练均值基线比较。找出 `fit` 在测试集中绝对误差最大的学生编号。
+
+```{r compare, exercise=TRUE, exercise.lines=6}
+baseline <- mean(train$final_score)
+# 预测 test，计算两项 MAE，并定位绝对误差最大的学生。
+```
+
+```{r compare-hint}
+# predict(fit, newdata = test) 的返回顺序与 test 的行顺序一致。
+# which.max() 会返回最大值的位置。
+```
+
+```{r compare-solution}
+baseline <- mean(train$final_score)
+error <- test$final_score - predict(fit, newdata = test)
+c(model_mae = mean(abs(error)), baseline_mae = mean(abs(test$final_score - baseline)))
+test$student_id[which.max(abs(error))]
+```
+
+## 自测
+
+```{r coefficient-quiz}
+question("多特征模型中的学习时长系数怎样读？",
+  answer("固定模型中的出勤率和平时成绩后，每多一小时对应的预测分数差", correct = TRUE),
+  answer("任何学生实际多学一小时，一定提高这么多分"),
+  answer("加入出勤率后，这个系数的单位变成了百分比"),
+  allow_retry = TRUE
+)
+```

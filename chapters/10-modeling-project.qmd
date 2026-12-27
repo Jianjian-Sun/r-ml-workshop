@@ -1,0 +1,101 @@
+---
+title: "10 完整建模项目"
+description: "按月份验证纽约臭氧估计模型，从基线、模型选择走到最终误差报告。"
+---
+
+## 10.1 确定预测时点与计分规则
+
+这个项目从 `datasets::airquality` 开始。每天的温度、风速和太阳辐射已经测得时，用它们估计同日臭氧 `Ozone`，单位为 ppb。只用有臭氧实测值的记录计分。我们选 MAE 作为主指标，它直接表示模型平均偏离实测多少 ppb；同时报告 RMSE，看较大的误差是否拖累表现。
+
+切分按时间进行。5–8 月是开发期，用 6、7、8 月做三次验证；每次从该月之前的记录训练。9 月只做最终评估。先给每天加日期，再保留带实测标签的行并分期。
+
+```{r}
+weather <- datasets::airquality
+weather$date <- as.Date(sprintf("1973-%02d-%02d", weather$Month, weather$Day))
+observed <- subset(weather, !is.na(Ozone))
+development <- subset(observed, Month < 9)
+test <- subset(observed, Month == 9)
+table(observed$Month)
+```
+
+每个验证月只看同月有臭氧实测的行。缺失日期的真实臭氧未知，误差报告的适用范围就是有实测的日期。
+
+## 10.2 在每一轮拟合预处理和模型
+
+候选方案是训练均值、`lm()` 线性回归和限深回归树。`predict_ozone()` 接受一份已经确定的训练数据和一份要预测的数据。对用气象列的模型，它先从训练子集算出太阳辐射中位数，再应用同一个中位数。公式明确使用三项测量，日期只用来分割数据、汇报误差。
+
+```{r}
+predict_ozone <- function(train, assessment, method) {
+  if (method == "mean") {
+    return(rep(mean(train$Ozone), nrow(assessment)))
+  }
+
+  solar_median <- median(train$Solar.R, na.rm = TRUE)
+  train$Solar.R[is.na(train$Solar.R)] <- solar_median
+  assessment$Solar.R[is.na(assessment$Solar.R)] <- solar_median
+  formula <- Ozone ~ Temp + Wind + Solar.R
+  fit <- switch(
+    method,
+    linear = lm(formula, data = train),
+    tree = rpart::rpart(formula, data = train, method = "anova",
+                        control = rpart::rpart.control(maxdepth = 3, minsplit = 10, xval = 0))
+  )
+  unname(predict(fit, newdata = assessment))
+}
+```
+
+## 10.3 用滚动验证选择方案
+
+依次预测 6、7、8 月。比如验证 7 月时，模型用的是 5–6 月，填补参数也来自这两个月。`validation` 保存每行预测和误差，`monthly_mae` 检查各月表现，`comparison` 将验证预测汇总为每种方法的 MAE。整体 MAE 按每个有标签的验证日等权。
+
+```{r}
+methods <- c("mean", "linear", "tree")
+validation <- do.call(rbind, lapply(6:8, function(month) {
+  train <- subset(development, Month < month)
+  assessment <- subset(development, Month == month)
+  do.call(rbind, lapply(methods, function(method) {
+    predicted <- predict_ozone(train, assessment, method)
+    data.frame(date = assessment$date, month = month, method = method,
+               observed = assessment$Ozone, predicted = predicted,
+               absolute_error = abs(assessment$Ozone - predicted))
+  }))
+}))
+
+monthly_mae <- aggregate(absolute_error ~ month + method, validation, mean)
+comparison <- aggregate(absolute_error ~ method, validation, mean)
+monthly_mae
+comparison
+chosen <- comparison$method[which.min(comparison$absolute_error)]
+chosen
+```
+
+## 10.4 用 9 月数据做最终评估
+
+锁定方案后，用 5–8 月的所有有标签日重训，并用 9 月气象数据预测。`test_predictions` 保存逐日结果，`test_scores` 保存最终 MAE、RMSE 和均值基线。最后列出绝对误差最大的三天，便于回查那几天的原始测量。
+
+```{r}
+test_predictions <- data.frame(
+  date = test$date, observed = test$Ozone,
+  predicted = predict_ozone(development, test, chosen),
+  baseline = predict_ozone(development, test, "mean")
+)
+test_predictions$error <- test_predictions$observed - test_predictions$predicted
+baseline_error <- test_predictions$observed - test_predictions$baseline
+test_scores <- data.frame(
+  method = c(chosen, "mean_baseline"),
+  MAE = c(mean(abs(test_predictions$error)), mean(abs(baseline_error))),
+  RMSE = c(sqrt(mean(test_predictions$error^2)), sqrt(mean(baseline_error^2)))
+)
+test_scores
+head(test_predictions[order(abs(test_predictions$error), decreasing = TRUE), ], 3)
+```
+
+报告中要同时写明测试日期、样本量、所选方案及基线。数据只覆盖一座城市的一个暖季。要回答跨年份或跨城市的效果，需要有相应的外部数据。第 12 章将延续这个例子，查看模型在什么条件下更容易错。
+
+## 10.5 本章练习
+
+在项目根目录运行 `Rscript run.R 10`，自己重建一次滚动验证和最终测试报告。
+
+<a class="btn btn-primary" href="http://localhost:3838" target="_blank" rel="noopener">进入第 10 章练习</a>
+
+下一章拿走标签，看看怎样用[无监督方法](11-unsupervised-learning.qmd)探索特征。

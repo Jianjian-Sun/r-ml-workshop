@@ -1,0 +1,89 @@
+---
+title: "12 模型解释"
+description: "解释回归树依赖哪些特征、预测如何变化，以及误差集中在哪里。"
+---
+
+## 12.1 先固定一个模型与评估窗口
+
+延续第 10 章的数据场景。这一章解释一棵固定配置的回归树。`airquality` 中有臭氧实测的 5–8 月记录用于训练，9 月记录用于诊断。太阳辐射仍用训练中位数插补，预测后保留一份原始误差作为参照。
+
+```{r}
+observed <- subset(datasets::airquality, !is.na(Ozone))
+train <- subset(observed, Month < 9)
+assessment <- subset(observed, Month == 9)
+solar_median <- median(train$Solar.R, na.rm = TRUE)
+train$Solar.R[is.na(train$Solar.R)] <- solar_median
+assessment$Solar.R[is.na(assessment$Solar.R)] <- solar_median
+
+fit <- rpart::rpart(
+  Ozone ~ Temp + Wind + Solar.R, data = train, method = "anova",
+  control = rpart::rpart.control(maxdepth = 3, minsplit = 10, xval = 0)
+)
+pred <- unname(predict(fit, newdata = assessment))
+error <- assessment$Ozone - pred
+base_mae <- mean(abs(error))
+base_mae
+```
+
+## 12.2 置换重要性：打乱一列会损失多少
+
+在 9 月数据上打乱一项特征的行顺序，再做预测。这样保留该列自身的分布，同时切断它和天气记录、臭氧测量之间原有的对应。记录打乱后的 MAE 减去原 MAE，重复 30 次以减少一次置换带来的偶然性。
+
+```{r}
+features <- c("Temp", "Wind", "Solar.R")
+set.seed(2026)
+importance <- do.call(rbind, lapply(features, function(feature) {
+  increase <- replicate(30, {
+    shuffled <- assessment
+    shuffled[[feature]] <- sample(shuffled[[feature]])
+    shuffled_pred <- predict(fit, newdata = shuffled)
+    mean(abs(assessment$Ozone - shuffled_pred)) - base_mae
+  })
+  data.frame(feature = feature, mean_mae_increase = mean(increase),
+             shuffle_sd = sd(increase))
+}))
+importance[order(importance$mean_mae_increase, decreasing = TRUE), ]
+```
+
+平均增幅较大表示模型在这批数据的预测更依赖该特征。增幅也可能接近零或为负。两个特征高度相关时，它们可能提供相似的信息，也可能在置换后出现原来少见的组合。`shuffle_sd` 反映对不同置换顺序的敏感程度；这 30 次没有增加独立的评估样本。
+
+## 12.3 部分依赖：模型怎样响应温度
+
+取 9 月温度的几个观测分位点。对每个点，将所有样本的温度设为该值，保留风速和太阳辐射，重新预测并取平均。结果是温度的**部分依赖**。
+
+```{r}
+temp_grid <- sort(unique(as.numeric(quantile(assessment$Temp, probs = seq(0.1, 0.9, 0.2)))))
+partial_dependence <- data.frame(
+  temp_f = temp_grid,
+  mean_prediction = vapply(temp_grid, function(temperature) {
+    scenario <- assessment
+    scenario$Temp <- temperature
+    mean(predict(fit, newdata = scenario))
+  }, numeric(1))
+)
+partial_dependence
+```
+
+树可能在阈值附近跳变，因为温度刚跨过分裂条件时，部分样本会被送到另一个叶子。把所有天的温度改成同一个值只是对模型输入的干预。要解释现实中的温度变化对臭氧有什么影响，还需考虑风速、辐射等条件是否一同变化。
+
+## 12.4 误差分析：哪些日子容易错
+
+用事先给定的 80°F 划成两组，分别报告样本量、平均带符号误差和 MAE。正误差表示实测值高于预测值，可以读作模型低估了臭氧。
+
+```{r}
+temperature_group <- ifelse(assessment$Temp >= 80, "at_least_80F", "below_80F")
+group_errors <- split(error, temperature_group)
+do.call(rbind, lapply(group_errors, function(values) {
+  data.frame(n = length(values), mean_error = mean(values), MAE = mean(abs(values)))
+}))
+```
+
+组内样本少时，先检查结论是否由某一天造成。若高温日多次出现低估，可以回到开发数据检查高温样本覆盖，再用新的留出数据验证改动。带符号平均能发现总体偏向，但误差正负相抵时仍应看 MAE。
+
+## 12.5 本章练习
+
+在项目根目录运行 `Rscript run.R 12`，练习打乱特征、计算部分依赖和按温度汇报误差。
+
+<a class="btn btn-primary" href="http://localhost:3838" target="_blank" rel="noopener">进入第 12 章练习</a>
+
+做完后回到[完整建模项目](10-modeling-project.qmd)，试着把模型验证结果、变化范围和观察到的误差一起写进一段报告。

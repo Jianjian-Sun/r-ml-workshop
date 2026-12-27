@@ -1,0 +1,72 @@
+---
+title: "07 树模型"
+description: "读取分类树的分裂规则，训练一组可拆解的随机树，并检查变量重要性。"
+---
+
+## 7.1 决策树怎样分裂
+
+用 `datasets::iris` 的四个测量值预测三种品种。分类树尝试诸如「花瓣宽度小于某个值」的规则，把样本划到两个子节点。`rpart` 的分类树默认用 Gini 不纯度衡量节点内的类别混杂程度。Gini 等于 `1 - sum(p^2)`，其中 `p` 是节点里的类别比例。单一类别的节点不纯度为零。
+
+```{r}
+set.seed(2026)
+test_rows <- unlist(lapply(split(seq_len(nrow(iris)), iris$Species), sample, size = 10))
+train <- iris[-test_rows, ]
+test <- iris[test_rows, ]
+
+tree <- rpart::rpart(
+  Species ~ ., data = train, method = "class",
+  control = rpart::rpart.control(maxdepth = 3, minsplit = 12, xval = 0)
+)
+print(tree)
+```
+
+从节点 1 开始沿输出中列出的条件读，每个叶子用本叶最常见的类别做预测。`maxdepth` 限制树深，`minsplit` 限制节点至少要有多少训练样本才尝试分裂。放宽这些限制后，树可以拟合更细的规则，也更容易记住训练中的局部噪声。
+
+## 7.2 从一棵树到随机森林
+
+随机森林对训练行做有放回抽样，每棵树使用一份抽到的样本；每个节点再随机选择部分特征作为候选。随机化让树之间的错误不总是出现在同一批样本上。对分类模型，可以按树投票；对回归模型，可以取树预测的均值。
+
+下面训练 101 棵只有根节点可以分裂的浅树。每棵树先抽训练行，再抽两个候选特征。只有一个可能分裂的节点时，这就能展示随机森林在节点抽特征和在样本上抽袋的两种随机性。常用随机森林通常允许每棵树继续生长，也会在后续节点重新抽特征。
+
+```{r}
+features <- setdiff(names(train), "Species")
+classes <- levels(train$Species)
+set.seed(2026)
+forest <- replicate(101, {
+  rows <- sample.int(nrow(train), replace = TRUE)
+  candidates <- sample(features, size = 2)
+  rpart::rpart(
+    Species ~ ., data = train[rows, c(candidates, "Species")], method = "class",
+    control = rpart::rpart.control(maxdepth = 1, cp = 0, xval = 0)
+  )
+}, simplify = FALSE)
+
+tree_votes <- vapply(forest, function(model) {
+  as.character(predict(model, newdata = test, type = "class"))
+}, character(nrow(test)))
+votes <- sapply(classes, function(species) rowSums(tree_votes == species))
+forest_pred <- classes[max.col(votes, ties.method = "first")]
+head(votes)
+
+single_pred <- predict(tree, newdata = test, type = "class")
+round(c(single_tree = mean(single_pred == test$Species),
+        shallow_forest = mean(forest_pred == test$Species)), 3)
+```
+
+每行票数对应一朵花，平票使用 `classes` 中排在前面的类别。这里的测试分数只比较这两种具体配置。浅树的分裂能力有限，增加投票次数不能消除这种限制。
+
+## 7.3 变量重要性衡量什么
+
+```{r}
+sort(tree$variable.importance, decreasing = TRUE)
+```
+
+`rpart` 的重要性来自树的分裂贡献，也计入用于替代主分裂的变量。对相关特征来说，其中一个经常被选来分裂，另一个可能出现在替代规则里。重要性描述当前模型怎样利用变量。第 12 章会用另一种做法，在留出集打乱某一列，再观察预测变差多少。
+
+## 7.4 本章练习
+
+在项目根目录运行 `Rscript run.R 07`，比较浅树与深树的训练表现，练习读取投票结果。
+
+<a class="btn btn-primary" href="http://localhost:3838" target="_blank" rel="noopener">进入第 7 章练习</a>
+
+下一章在同一批训练数据上做[交叉验证和调参](08-resampling-tuning.qmd)。

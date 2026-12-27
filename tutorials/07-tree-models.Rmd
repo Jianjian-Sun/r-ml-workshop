@@ -1,0 +1,73 @@
+---
+title: "第 7 章练习：树模型"
+output: learnr::tutorial
+runtime: shiny_prerendered
+---
+
+```{r setup, include=FALSE}
+library(learnr)
+set.seed(2026)
+test_rows <- unlist(lapply(split(seq_len(nrow(iris)), iris$Species), sample, size = 10))
+train <- iris[-test_rows, ]
+classes <- levels(train$Species)
+tree_votes <- matrix(
+  c("setosa", "versicolor", "setosa", "virginica", "versicolor",
+    "virginica", "virginica", "versicolor", "versicolor", "virginica"),
+  nrow = 2, byrow = TRUE
+)
+```
+
+## 练习 1：改变树深
+
+在 `train` 上拟合深度上限为 1 和 3 的分类树。把 `cp` 固定为 0，再计算训练准确率，观察浅树能否用一次二分正确区分三类。
+
+```{r tree-depth, exercise=TRUE, exercise.lines=8}
+depths <- c(1, 3)
+# 按不同深度拟合并计算训练准确率。
+```
+
+```{r tree-depth-hint}
+# 在 rpart::rpart.control() 里设置 maxdepth、cp = 0 和 xval = 0。
+# 对 train 调用 predict(model, type = "class") 可得到类别。
+```
+
+```{r tree-depth-solution}
+depths <- c(1, 3)
+accuracy <- sapply(depths, function(depth) {
+  fit <- rpart::rpart(Species ~ ., data = train, method = "class",
+                      control = rpart::rpart.control(maxdepth = depth, cp = 0, xval = 0))
+  mean(predict(fit, newdata = train, type = "class") == train$Species)
+})
+data.frame(depth = depths, train_accuracy = accuracy)
+```
+
+## 练习 2：统计森林投票
+
+`tree_votes` 的每行是一个样本，每列是某棵树的预测。统计每个类别收到的票数，再得到每行的最终预测。如果平票，选 `classes` 中排在前面的类别。
+
+```{r vote, exercise=TRUE, exercise.lines=5}
+tree_votes
+# 按类别计票，再在每行选出票数最高的类别。
+```
+
+```{r vote-hint}
+# 对每个类别计算 rowSums(tree_votes == species)。
+# max.col() 可以逐行寻找最大值所在的列。
+```
+
+```{r vote-solution}
+votes <- sapply(classes, function(species) rowSums(tree_votes == species))
+votes
+classes[max.col(votes, ties.method = "first")]
+```
+
+## 自测
+
+```{r forest-quiz}
+question("常用随机森林在树的每个分裂节点会怎样选候选特征？",
+  answer("从可用特征中随机抽一部分", correct = TRUE),
+  answer("按行抽几条候选特征"),
+  answer("只用此前重要性排名第一的特征"),
+  allow_retry = TRUE
+)
+```

@@ -1,0 +1,76 @@
+---
+title: "11 无监督学习"
+description: "在没有标签输入的情况下做 PCA 与 K-means，并用轮廓系数检查聚类。"
+---
+
+## 11.1 先只看测量值
+
+继续读 R 内置的 `iris`。把 `Species` 留到最后，只取四列连续测量建模。虽然四列单位都是厘米，变化范围不同。这里标准化到相近尺度，使每个变量在欧氏距离中按自己的标准差计量。
+
+```{r}
+measurements <- iris[, c("Sepal.Length", "Sepal.Width", "Petal.Length", "Petal.Width")]
+scaled <- scale(measurements)
+round(apply(scaled, 2, sd), 2)
+```
+
+## 11.2 PCA 用新坐标保留变化
+
+主成分分析（PCA）为这四列找一组相互正交的新坐标。第一主成分找方差最大的方向，第二主成分在垂直于第一主成分的方向里找剩余方差最大的方向。`rotation` 给出各列在主成分中的权重，`x` 是每朵花在新坐标里的得分。
+
+```{r}
+pca <- prcomp(scaled, center = FALSE, scale. = FALSE)
+variance_share <- pca$sdev^2 / sum(pca$sdev^2)
+data.frame(
+  component = colnames(pca$x),
+  share = round(variance_share, 3),
+  cumulative = round(cumsum(variance_share), 3)
+)
+round(pca$rotation[, 1:2], 3)
+head(round(pca$x[, 1:2], 2))
+```
+
+先用 `cumulative` 看前两维保留了多少变化，再读 `rotation` 中绝对值大的权重。主成分的正负方向可以整体翻转，解释应关注变量之间的相对方向。如果用前两维聚类，就舍弃了第 3、4 主成分包含的信息；本章仍在四维标准化测量上聚类。
+
+## 11.3 K-means 用距离分组
+
+K-means 交替把样本送到最近的质心，再按簇内平均值更新质心。目标是缩小簇内平方距离。`nstart = 30` 从多个初始位置出发，保留其中簇内平方和较小的结果。
+
+```{r}
+set.seed(2026)
+groups <- 2:5
+fits <- lapply(groups, function(group_count) {
+  kmeans(scaled, centers = group_count, nstart = 30)
+})
+
+distances <- dist(scaled)
+quality <- data.frame(
+  k = groups,
+  within_ss = vapply(fits, function(fit) fit$tot.withinss, numeric(1)),
+  silhouette = vapply(fits, function(fit) {
+    mean(cluster::silhouette(fit$cluster, distances)[, "sil_width"])
+  }, numeric(1))
+)
+round(quality, 3)
+```
+
+增加簇数通常会降低簇内平方和，比较时关注下降速度何时变缓。轮廓系数同时看簇内距离和距离最近的其他簇，靠近 1 表示分得清晰，接近 0 表示处在边界，负值提示可能离另一簇更近。它适合作为分组结构的诊断，要结合簇大小和能否解释这些分组一起判断。
+
+## 11.4 回头对照品种标签
+
+先按平均轮廓系数选出一套分组，再用 `Species` 对照。簇编号只是算法分配的名称，横向看每个簇里包含哪些品种即可。
+
+```{r}
+selected <- fits[[which.max(quality$silhouette)]]
+table(cluster = selected$cluster, species = iris$Species)
+round(selected$centers, 2)
+```
+
+如果轮廓系数更偏好两组，而已知品种有三种，两种信息都值得保留：当前特征与距离度量支持怎样的几何分组，已知品种又如何分布在这些组里。
+
+## 11.5 本章练习
+
+在项目根目录运行 `Rscript run.R 11`，读取 PCA 的方差占比，比较不同 `k` 的聚类结果。
+
+<a class="btn btn-primary" href="http://localhost:3838" target="_blank" rel="noopener">进入第 11 章练习</a>
+
+下一章回到监督学习，练习[模型解释和误差分析](12-model-interpretation.qmd)。

@@ -1,0 +1,70 @@
+---
+title: "第 10 章练习：完整建模项目"
+output: learnr::tutorial
+runtime: shiny_prerendered
+---
+
+```{r setup, include=FALSE}
+library(learnr)
+observed <- subset(datasets::airquality, !is.na(Ozone))
+development <- subset(observed, Month < 9)
+test <- subset(observed, Month == 9)
+```
+
+## 练习 1：写一轮滚动验证
+
+用 7 月作为验证月份。对照「训练均值」基线和 `Ozone ~ Temp + Wind`，返回两项验证 MAE。
+
+```{r rolling-validation, exercise=TRUE, exercise.lines=8}
+month <- 7
+# 取该月以前的训练行和该月的验证行，计算两种方法的 MAE。
+```
+
+```{r rolling-validation-hint}
+# 切分使用 Month < month 和 Month == month。
+# 对验证集使用 predict(fit, newdata = valid)。
+```
+
+```{r rolling-validation-solution}
+month <- 7
+train <- subset(development, Month < month)
+valid <- subset(development, Month == month)
+fit <- lm(Ozone ~ Temp + Wind, data = train)
+pred <- predict(fit, newdata = valid)
+c(baseline_mae = mean(abs(valid$Ozone - mean(train$Ozone))),
+  linear_mae = mean(abs(valid$Ozone - pred)))
+```
+
+## 练习 2：产出最终逐日预测
+
+假设已在开发期确定使用 `Ozone ~ Temp + Wind`。在全部 `development` 上拟合，预测 `test`，输出带日期、真实值、预测值和误差的表。再汇报测试 MAE 和 RMSE。
+
+```{r final-report, exercise=TRUE, exercise.lines=9}
+test_date <- as.Date(sprintf("1973-%02d-%02d", test$Month, test$Day))
+# 拟合固定的模型，按日生成报告。
+```
+
+```{r final-report-hint}
+# 误差取实测减预测。报告里把误差和日期保存在同一行。
+```
+
+```{r final-report-solution}
+test_date <- as.Date(sprintf("1973-%02d-%02d", test$Month, test$Day))
+fit <- lm(Ozone ~ Temp + Wind, data = development)
+pred <- unname(predict(fit, newdata = test))
+report <- data.frame(date = test_date, observed = test$Ozone,
+                     predicted = pred, error = test$Ozone - pred)
+head(report)
+c(MAE = mean(abs(report$error)), RMSE = sqrt(mean(report$error^2)))
+```
+
+## 自测
+
+```{r project-quiz}
+question("为什么这次用月份划分开发期和测试期？",
+  answer("模拟用较早的数据估计未来月份，并保留月份变化带来的难度", correct = TRUE),
+  answer("按月份划分可以消除缺失的臭氧观测"),
+  answer("按月份划分保证 9 月的误差比 8 月小"),
+  allow_retry = TRUE
+)
+```

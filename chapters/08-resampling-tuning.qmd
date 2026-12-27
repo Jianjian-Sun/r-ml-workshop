@@ -1,0 +1,86 @@
+---
+title: "08 重采样与调参"
+description: "用重复 K 折交叉验证比较树深，选定配置后评估留出测试集。"
+---
+
+## 8.1 一次验证为什么不够
+
+用 `mtcars` 的 `wt`、`hp`、`disp` 预测 `mpg`。样本只有 32 行，单次验证的误差可能被几辆车左右。**K 折交叉验证**把开发数据分成 K 份，轮流拿出一份作验证，其余拟合模型。每次重复使用一套新折，能看到分折变化时结论是否稳定。
+
+```{r}
+cars <- mtcars[, c("mpg", "wt", "hp", "disp")]
+set.seed(2026)
+test_rows <- sample.int(nrow(cars), size = 8)
+development <- cars[-test_rows, ]
+test <- cars[test_rows, ]
+
+k <- 4
+folds <- replicate(3, sample(rep(seq_len(k), length.out = nrow(development))))
+head(folds)
+table(folds[, 1])
+```
+
+`folds` 每行对应 `development` 的一辆车，每列是一轮完整的分折方案。某列中值为 `2` 的行一起充当第 2 折的验证集。为了公平比较，所有候选树深都使用相同的折。
+
+## 8.2 逐折训练候选模型
+
+树深是在训练前确定的**超参数**。这里比较 1、2、3，其它配置固定。每个「树深 × 重复 × 折」都有自己的训练子集、验证子集和 RMSE。
+
+```{r}
+fit_tree <- function(data, depth) {
+  rpart::rpart(mpg ~ ., data = data, method = "anova",
+               control = rpart::rpart.control(maxdepth = depth, minsplit = 6,
+                                              cp = 0, xval = 0))
+}
+
+fold_scores <- expand.grid(depth = 1:3, repeat_id = seq_len(ncol(folds)), fold = seq_len(k))
+fold_scores$rmse <- vapply(seq_len(nrow(fold_scores)), function(row) {
+  setting <- fold_scores[row, ]
+  valid_rows <- folds[, setting$repeat_id] == setting$fold
+  fit <- fit_tree(development[!valid_rows, ], setting$depth)
+  valid <- development[valid_rows, ]
+  sqrt(mean((valid$mpg - predict(fit, newdata = valid))^2))
+}, numeric(1))
+head(fold_scores)
+```
+
+如果还有插补、标准化或基于标签的筛选，每一折要用该折的训练部分重新估计参数。带时间顺序或同一对象有多条记录时，也要用时间或组边界来生成验证折。
+
+## 8.3 从折内分数选配置
+
+```{r}
+mean_scores <- aggregate(rmse ~ depth, data = fold_scores, FUN = mean)
+names(mean_scores)[2] <- "mean_rmse"
+mean_scores$fold_sd <- vapply(mean_scores$depth, function(depth) {
+  sd(fold_scores$rmse[fold_scores$depth == depth])
+}, numeric(1))
+round(mean_scores, 3)
+
+best_depth <- mean_scores$depth[which.min(mean_scores$mean_rmse)]
+best_depth
+```
+
+`fold_sd` 描述各折的波动。折之间共用不少训练样本，不能把这里的标准差当作独立重复实验的不确定性。这里的分数是折 RMSE 的平均，每折大小相同；如果要评估所有逐行预测合在一起的 RMSE，应先汇总平方误差再开方。
+
+候选很少时可以像这样枚举整个网格。范围扩大后，也可以预先随机抽取一批候选。候选之间复用同一套数据分折，仍然重要。
+
+## 8.4 用全部开发数据重训
+
+深度锁定后，用全部 `development` 重训，再将模型用于留出的 `test`。另外算一个训练均值基线，方便理解最终误差。
+
+```{r}
+final_fit <- fit_tree(development, best_depth)
+test_pred <- predict(final_fit, newdata = test)
+round(c(
+  model_rmse = sqrt(mean((test$mpg - test_pred)^2)),
+  baseline_rmse = sqrt(mean((test$mpg - mean(development$mpg))^2))
+), 2)
+```
+
+## 8.5 本章练习
+
+在项目根目录运行 `Rscript run.R 08`，练习分折、计算一折的误差、汇总候选配置。
+
+<a class="btn btn-primary" href="http://localhost:3838" target="_blank" rel="noopener">进入第 8 章练习</a>
+
+下一章具体实现[折内预处理](09-preprocessing.qmd)里的插补、标准化和编码。
